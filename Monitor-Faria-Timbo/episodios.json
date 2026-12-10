@@ -1,0 +1,42 @@
+[
+  {
+    "id": "2024-01-14",
+    "label": "13–14 jan 2024 · Avenida Brasil",
+    "model": "jma_seamless",
+    "start": "2024-01-13T15:00:00+00:00",
+    "end": "2024-01-14T15:00:00+00:00",
+    "place": "Av. Brasil, Manguinhos",
+    "evidence": "Bolsão/lâmina d’água listado no balanço do COR. Hora de início não publicada.",
+    "source": "https://cor.rio/municipio-do-rio-entrou-no-estagio-4-as-02h45-deste-domingo-14-01-24/"
+  },
+  {
+    "id": "2024-01-31",
+    "label": "31 jan 2024 · Fiocruz",
+    "start": "2024-01-31T15:00:00+00:00",
+    "end": "2024-02-01T03:00:00+00:00",
+    "place": "Av. Brasil, altura da Fiocruz",
+    "evidence": "Bolsão d’água registrado pelo COR e documentado com fotos. Hora de início não publicada.",
+    "measured": "Referência regional do Alerta Rio: Ilha do Governador, 28,4 mm em 30 min.",
+    "source": "https://odia.ig.com.br/rio-de-janeiro/2024/01/6785145-temporal-causa-pontos-de-alagamento-e-complica-volta-para-casa.html"
+  },
+  {
+    "id": "2024-02-04",
+    "label": "04 fev 2024 · Fiocruz",
+    "start": "2024-02-04T15:00:00+00:00",
+    "end": "2024-02-05T03:00:00+00:00",
+    "place": "Av. Brasil, altura da Fiocruz",
+    "evidence": "Bolsão d’água listado pelo COR. Hora de início não publicada.",
+    "measured": "Referência regional do Alerta Rio: Penha, 30,8 mm em 30 min, divulgado às 18h39.",
+    "source": "https://cor.rio/municipio-do-rio-entrou-no-estagio-3-as-18h35-deste-domingo-04-02-2024/"
+  },
+  {
+    "id": "2026-02-09",
+    "label": "09 fev 2026 · Comunidade de Manguinhos",
+    "start": "2026-02-09T16:00:00+00:00",
+    "end": "2026-02-10T04:00:00+00:00",
+    "place": "Rua Leopoldo Bulhões, altura da Linha Amarela",
+    "evidence": "Relato local de enchente, com alagamento em Leopoldo Bulhões registrado pelo COR. Hora exata do início na comunidade não publicada.",
+    "measured": "Alerta Rio, 13h de 9/2 a 1h de 10/2: Piedade 96,4 mm e Grande Méier 86,0 mm.",
+    "source": "https://cor.rio/chuva-no-rio-equipes-da-prefeitura-atuam-em-31-ocorrencias-desde-segunda-9-2-92-ja-foram-finalizadas/"
+  }
+]

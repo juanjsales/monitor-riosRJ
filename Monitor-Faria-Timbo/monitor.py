@@ -1,0 +1,460 @@
+"""Painel local do Faria-Timbó, usando somente a biblioteca padrão."""
+import argparse
+from contextlib import closing
+from datetime import datetime, timedelta, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+from pathlib import Path
+import sqlite3
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from urllib.parse import urlencode, urlsplit
+from urllib.request import Request, urlopen
+import webbrowser
+from previos import HOUR, HORIZON, evaluate, evaluate_realtime, forecast_frames, series
+from cartografia import orient_map
+from mares import TIDES_PATH, tide_state, tide_window
+
+ROOT = Path(__file__).resolve().parent
+CASE = ROOT / "fevereiro-2024.json"
+MAP = ROOT / "hidrografia.json"
+DISTRICTS = ROOT / "bairros.json"
+TIDES = TIDES_PATH
+REFS = ROOT / "referencias.json"
+DATABASE = ROOT / "historico.db"
+RETENTION_DAYS = 30
+NORMAL_INTERVAL = 300
+ALERT_INTERVAL = 120
+UTC = timezone.utc
+RIO_CASE = timezone(timedelta(hours=-3))
+DAY = datetime(2024, 2, 4, tzinfo=RIO_CASE)
+POINTS = [
+    ("agua-santa", "Água Santa", "Faria", -22.913, -43.310),
+    ("piedade", "Piedade", "Faria", -22.893, -43.307),
+    ("pilares", "Pilares", "Faria", -22.878, -43.293),
+    ("cavalcanti", "Cavalcanti", "Timbó", -22.872, -43.318),
+    ("tomas-coelho", "Tomás Coelho", "Timbó", -22.868, -43.307),
+    ("engenho-da-rainha", "Engenho da Rainha", "Timbó", -22.863, -43.296),
+    ("inhauma", "Inhaúma", "Trecho baixo", -22.872, -43.281),
+    ("higienopolis", "Higienópolis", "Trecho baixo", -22.866, -43.266),
+    ("bonsucesso", "Bonsucesso", "Trecho baixo", -22.861, -43.255),
+    ("manguinhos", "Manguinhos", "Trecho baixo", -22.875, -43.248),
+]
+COR = "https://cor.rio/municipio-do-rio-entrou-no-estagio-3-as-18h35-deste-domingo-04-02-2024/"
+HYDRO = "https://pgeo3.rio.rj.gov.br/arcgis/rest/services/Meio_Ambiente/Hidrografia/MapServer/0"
+BAIRROS = "https://pgeo3.rio.rj.gov.br/arcgis/rest/services/Censo/Limites_administrativos_Censo_2022/MapServer/2"
+
+
+def get_json(url, params):
+    request = Request(url + "?" + urlencode(params), headers={"User-Agent": "MonitorFariaTimbo/1.0"})
+    with urlopen(request, timeout=15) as response:
+        data = json.load(response)
+    if isinstance(data, dict) and "error" in data:
+        raise ValueError(str(data["error"]))
+    return data
+
+
+def point_parameters(variable):
+    return {
+        "latitude": ",".join(str(point[3]) for point in POINTS),
+        "longitude": ",".join(str(point[4]) for point in POINTS),
+        "hourly": variable, "timezone": "GMT",
+    }
+
+
+def precipitation(historical):
+    url = ("https://archive-api.open-meteo.com/v1/archive" if historical
+           else "https://api.open-meteo.com/v1/forecast")
+    params = point_parameters("precipitation")
+    if historical:
+        params.update(start_date="2024-02-03", end_date="2024-02-05", models="era5")
+    else:
+        params.update(past_days=2, forecast_days=3, models="gfs_seamless")
+    data = get_json(url, params)
+    if not isinstance(data, list) or len(data) != len(POINTS):
+        raise ValueError("Quantidade inesperada de pontos do Open-Meteo")
+    return data
+
+
+def point_samples(dataset):
+    return series(dataset, "precipitation")
+
+
+def readings_at(data, end):
+    values = [data.get(end - timedelta(hours=offset)) for offset in range(24)]
+    return [
+        round(sum(values[:size]), 3) if all(value is not None for value in values[:size]) else None
+        for size in (1, 3, 24)
+    ]
+
+
+def download_case():
+    series = [point_samples(item) for item in precipitation(historical=True)]
+    if not any(series):
+        raise ValueError("Open-Meteo não retornou precipitação para o episódio")
+    frames = []
+    for hour in range(25):
+        end = (DAY + timedelta(hours=hour)).astimezone(UTC)
+        frames.append({
+            "end": end.isoformat(),
+            "points": {point[0]: readings_at(samples, end) for point, samples in zip(POINTS, series)},
+        })
+    payload = {
+        "source": "Open-Meteo · reanálise ERA5",
+        "url": "https://open-meteo.com/en/docs/historical-weather-api",
+        "frames": frames,
+        "audit": {
+            "point": "manguinhos", "end": frames[21]["end"],
+            "samples": {stamp.isoformat(): value for stamp, value in series[-1].items()},
+        },
+    }
+    CASE.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+
+
+def download_map():
+    names = ("FARIA", "RIO TIMBO", "RIO JACARE (MANGUINHOS)", "CANAL DO CUNHA",
+             "CANAL DO FUND", "RIO DOS FRANGOS", "RIO FALEIRO", "CANAL DE MANGUINHOS", "RIO MEIER")
+    result = get_json(HYDRO + "/query", {
+        "where": "1=1", "geometry": "-43.365,-22.95,-43.217,-22.845",
+        "geometryType": "esriGeometryEnvelope", "inSR": 4326, "outSR": 4326,
+        "spatialRel": "esriSpatialRelIntersects",
+        "outFields": "nom_hidro,coberto,hidro_foz,cod_hidro", "f": "geojson",
+        "geometryPrecision": 6,
+    })
+    if result.get("type") != "FeatureCollection" or not result.get("features"):
+        raise ValueError("A camada municipal não retornou geometria")
+    if result.get("exceededTransferLimit"):
+        raise ValueError("O recorte excede o limite da consulta municipal")
+    features = result["features"]
+    selected = [feature for feature in features
+                if (feature["properties"].get("nom_hidro") or "").upper() != "RIO TIMBO SUPERIOR"
+                and any(name in (feature["properties"].get("nom_hidro") or "").upper() for name in names)]
+    codes = {feature["properties"].get("cod_hidro") for feature in selected} - {None, ""}
+    while True:
+        additions = {feature["properties"].get("cod_hidro") for feature in features
+                     if feature["properties"].get("hidro_foz") in codes} - codes - {None, ""}
+        if not additions:
+            break
+        codes.update(additions)
+    result["features"] = [feature for feature in features
+                          if feature in selected or feature["properties"].get("cod_hidro") in codes]
+    MAP.write_text(json.dumps(orient_map(result), ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print(f"Camada municipal: {len(result['features'])} feições")
+
+
+def download_districts():
+    result = get_json(BAIRROS + "/query", {
+        "where": "1=1", "geometry": "-43.365,-22.96,-43.08,-22.775",
+        "geometryType": "esriGeometryEnvelope", "inSR": 4326, "outSR": 4326,
+        "spatialRel": "esriSpatialRelIntersects", "outFields": "nome",
+        "f": "geojson", "geometryPrecision": 5, "maxAllowableOffset": 0.00012,
+    })
+    if result.get("type") != "FeatureCollection" or not result.get("features"):
+        raise ValueError("A camada de bairros não retornou geometria")
+    DISTRICTS.write_text(json.dumps(result, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+
+
+def short_models():
+    """Consulta comparativa curta (GFS vs ICON) e sub-horária interpolada para Manguinhos."""
+    try:
+        data = get_json("https://api.open-meteo.com/v1/forecast", {
+            "latitude": -22.875,
+            "longitude": -43.248,
+            "hourly": "precipitation",
+            "minutely_15": "precipitation",
+            "models": "gfs_seamless,icon_seamless",
+            "forecast_days": 2,
+            "timezone": "GMT",
+        })
+        return {
+            "source": "Open-Meteo · GFS + ICON (minutely_15 é interpolação de modelo global, não radar)",
+            "url": "https://open-meteo.com/en/docs",
+            "hourly": data.get("hourly", {}),
+            "minutely_15": data.get("minutely_15", {}),
+            "error": None,
+        }
+    except (OSError, ValueError, KeyError, TypeError):
+        return {"error": "Comparativo multi-modelo indisponível"}
+
+
+def init_db():
+    connection = sqlite3.connect(DATABASE, timeout=10)
+    with closing(connection), connection:
+        connection.execute("PRAGMA journal_mode=WAL")
+        connection.execute("CREATE TABLE IF NOT EXISTS coletas (captured TEXT PRIMARY KEY, payload TEXT NOT NULL)")
+        connection.execute("CREATE TABLE IF NOT EXISTS previos (preamar TEXT PRIMARY KEY, captured TEXT NOT NULL, payload TEXT NOT NULL)")
+        connection.execute(
+            "CREATE TABLE IF NOT EXISTS estacoes_medidas ("
+            "source TEXT NOT NULL, station_id TEXT NOT NULL, reading_time TEXT NOT NULL, "
+            "captured TEXT NOT NULL, mm_5m REAL, mm_15m REAL, mm_1h REAL, mm_4h REAL, mm_24h REAL, mm_96h REAL, "
+            "PRIMARY KEY (source, station_id, reading_time))"
+        )
+
+
+def database():
+    return sqlite3.connect(DATABASE, timeout=10)
+
+
+def collect():
+    from alerta_rio import fetch_alerta_rio
+    from bacias_vizinhas import evaluate_neighbor_basins, fetch_inea_optional
+    from cor_status import fetch_cor_stage
+    from hidrologia import evaluate_hydrology
+    from medicoes import fetch_observed
+    from vento import analyze_station_propagation, fetch_wind
+
+    init_db()
+    captured = datetime.now(UTC)
+    end = captured.replace(minute=0, second=0, microsecond=0)
+    with ThreadPoolExecutor(max_workers=7) as pool:
+        observed_fut = pool.submit(fetch_observed, captured)
+        alerta_fut = pool.submit(fetch_alerta_rio, captured)
+        cor_fut = pool.submit(fetch_cor_stage)
+        short_fut = pool.submit(short_models)
+        wind_fut = pool.submit(fetch_wind, captured)
+        inea_fut = pool.submit(fetch_inea_optional)
+        samples = [point_samples(item) for item in precipitation(historical=False)]
+        measured = observed_fut.result()
+        alerta_rio = alerta_fut.result()
+        cor_stage = cor_fut.result()
+        short_cmp = short_fut.result()
+        wind = wind_fut.result()
+        inea_data = inea_fut.result()
+
+    complete_hours = end + HOUR
+    if captured != end:
+        complete_hours += HOUR
+    frames = forecast_frames(
+        POINTS, [{stamp: amount for stamp, amount in point.items() if stamp >= complete_hours}
+                 for point in samples], end + HOUR, end + HORIZON)
+    tides, coverage, tide_source = tide_window(captured)
+    tide_now = tide_state(captured)
+    silent = evaluate(frames, POINTS, tides, captured, coverage)
+    propagation = analyze_station_propagation(alerta_rio)
+    neighbors = evaluate_neighbor_basins(alerta_rio, wind_data=wind, tide_info=tide_now, inea_data=inea_data)
+    hydrology = evaluate_hydrology(alerta_rio, tide_now, wind_data=wind, cor_stage=cor_stage, neighbors=neighbors)
+    realtime = evaluate_realtime(
+        alerta_rio, measured, tide_now, tides, silent, cor_stage, captured,
+        wind_data=wind, propagation=propagation, neighbors=neighbors, hydrology=hydrology,
+    )
+
+    payload = {
+        "captured": captured.isoformat(), "end": end.isoformat(),
+        "source": "Open-Meteo · estimativa de modelo",
+        "url": "https://open-meteo.com/en/docs",
+        "points": {
+            point[0]: readings_at(item, end)
+            for point, item in zip(POINTS, samples, strict=True)
+        },
+        "forecast": frames, "models_compare": short_cmp,
+        "measured": measured, "alerta_rio": alerta_rio, "cor_stage": cor_stage,
+        "wind": wind, "propagation": propagation, "neighbors": neighbors, "hydrology": hydrology,
+        "tides": tides, "tide_state": tide_now,
+        "tide_source": tide_source, "silent": silent, "realtime": realtime,
+    }
+    cutoff = (captured - timedelta(days=RETENTION_DAYS)).isoformat()
+    station_rows = [
+        ("alerta_rio", st["id"], st["reading_time"], payload["captured"],
+         st["mm_5m"], st["mm_15m"], st["mm_1h"], st["mm_4h"], st["mm_24h"], st["mm_96h"])
+        for st in alerta_rio.get("stations", [])
+    ]
+    if measured.get("fresh") and measured.get("published"):
+        station_rows.extend([
+            ("cemaden", entry["code"], measured["published"], payload["captured"],
+             None, None, None, None, entry["mm"], None)
+            for entry in measured.get("entries", [])
+        ])
+
+    with closing(database()) as connection, connection:
+        connection.execute("INSERT INTO coletas VALUES (?, ?)", (payload["captured"], json.dumps(payload)))
+        connection.execute("DELETE FROM coletas WHERE captured < ?", (cutoff,))
+        connection.executemany(
+            "INSERT OR IGNORE INTO estacoes_medidas VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            station_rows,
+        )
+        connection.executemany("INSERT OR IGNORE INTO previos VALUES (?, ?, ?)", [
+            (match["tide"]["time"], payload["captured"],
+             json.dumps({"coincidencia": match, "chuva_medida": measured, "alerta_rio": alerta_rio}))
+            for match in silent["matches"]
+        ])
+    return payload
+
+
+def _enrich_live_payload(live):
+    """Completa snapshots antigos do SQLite com campos atuais (vizinhas, hidrologia, certeza)."""
+    if not isinstance(live, dict):
+        return live
+    ar = live.get("alerta_rio")
+    tide_now = live.get("tide_state")
+    wind = live.get("wind")
+    cor_stage = live.get("cor_stage")
+    if ar and "regional_stations" not in ar:
+        from alerta_rio import NEIGHBOR_GROUPS
+        by_id = {str(st.get("id")): st for st in (ar.get("stations") or [])}
+        ar["regional_stations"] = {
+            k: [st for st in by_id.values() if any((st.get("name") or "").lower().startswith(p.lower()) for p in names)]
+            for k, names in NEIGHBOR_GROUPS.items()
+        }
+    if "neighbors" not in live:
+        from bacias_vizinhas import evaluate_neighbor_basins
+        live["neighbors"] = evaluate_neighbor_basins(ar, wind_data=wind, tide_info=tide_now)
+    if "hydrology" not in live:
+        from hidrologia import evaluate_hydrology
+        live["hydrology"] = evaluate_hydrology(ar, tide_now, wind_data=wind, cor_stage=cor_stage, neighbors=live.get("neighbors"))
+    rt = live.get("realtime")
+    if isinstance(rt, dict) and "certainty" not in rt:
+        try:
+            now = datetime.fromisoformat(live["captured"])
+        except (KeyError, ValueError, TypeError):
+            now = datetime.now(UTC)
+        live["realtime"] = evaluate_realtime(
+            ar, live.get("measured"), tide_now, live.get("tides"), live.get("silent"),
+            cor_stage, now, wind_data=wind, propagation=live.get("propagation"),
+            neighbors=live.get("neighbors"), hydrology=live.get("hydrology"),
+        )
+    return live
+
+
+class Dashboard(BaseHTTPRequestHandler):
+    def log_message(self, format, *args):
+        return
+
+    def reply(self, body, content_type):
+        self.send_response(200)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def stream_updates(self):
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Connection", "keep-alive")
+        self.end_headers()
+        with self.server.condition:
+            last_version = self.server.version
+        try:
+            self.wfile.write(f"event: ready\ndata: {last_version}\n\n".encode())
+            self.wfile.flush()
+            while not self.server.stopped.is_set():
+                with self.server.condition:
+                    changed = self.server.condition.wait_for(
+                        lambda: self.server.version != last_version or self.server.stopped.is_set(),
+                        timeout=25,
+                    )
+                    current_version = self.server.version
+                if self.server.stopped.is_set():
+                    break
+                if changed and current_version != last_version:
+                    last_version = current_version
+                    self.wfile.write(f"event: update\ndata: {last_version}\n\n".encode())
+                else:
+                    self.wfile.write(b": ping\n\n")
+                self.wfile.flush()
+        except OSError:
+            pass
+
+    def do_GET(self):
+        route = urlsplit(self.path).path
+        if route == "/replay-evidencias.js":
+            self.reply((ROOT / "replay-evidencias.js").read_bytes(), "text/javascript; charset=utf-8")
+            return
+        if route == "/":
+            self.reply((ROOT / "painel.html").read_bytes(), "text/html; charset=utf-8")
+            return
+        if route == "/api/stream":
+            self.stream_updates()
+            return
+        if route == "/api/estado":
+            with closing(database()) as connection:
+                row = connection.execute("SELECT payload FROM coletas ORDER BY captured DESC LIMIT 1").fetchone()
+                count = connection.execute("SELECT COUNT(*) FROM previos").fetchone()[0]
+            with self.server.condition:
+                collection_error = self.server.collection_error
+                interval = self.server.interval_seconds
+            self.reply(json.dumps({
+                "points": POINTS, "live": _enrich_live_payload(json.loads(row[0])) if row else None,
+                "error": collection_error, "cor": COR, "hydro": HYDRO,
+                "silent_count": count,
+                "default_mode": "history" if self.server.offline else "live",
+                "interval_seconds": interval,
+            }, ensure_ascii=False).encode(), "application/json")
+            return
+        artifact = {"/api/mapa": MAP, "/api/bairros": DISTRICTS,
+                    "/api/replays-2026": ROOT / "replays-2026.json",
+                    "/api/percurso": ROOT / "percurso.json",
+                    "/api/guanabara": ROOT / "guanabara.json", "/api/replay": CASE,
+                    "/api/avaliacao": ROOT / "avaliacao.json",
+                    "/api/referencias": REFS}.get(route)
+        if artifact and artifact.is_file():
+            self.reply(artifact.read_bytes(), "application/json")
+            return
+        self.send_error(404)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--preparar", action="store_true", help="Obter mapa municipal e reanálise do episódio")
+    parser.add_argument("--once", action="store_true", help="Executar uma coleta atual")
+    parser.add_argument("--offline", action="store_true", help="Servir o painel sem coletar")
+    parser.add_argument("--abrir", action="store_true", help="Abrir o painel no navegador padrão")
+    parser.add_argument("--porta", type=int, default=8765)
+    options = parser.parse_args()
+    if options.preparar:
+        from percurso import download_route
+        for task in (download_map, download_route, download_districts, download_case):
+            task()
+        return
+    if options.once:
+        payload = collect()
+        print(json.dumps(payload, indent=2, ensure_ascii=False))
+        return
+    init_db()
+    with ThreadingHTTPServer(("127.0.0.1", options.porta), Dashboard) as server:
+        server.offline = options.offline
+        server.collection_error = "Coleta desativada" if options.offline else None
+        server.interval_seconds = NORMAL_INTERVAL
+        server.version = 0
+        server.stopped = threading.Event()
+        server.condition = threading.Condition()
+
+        def worker():
+            while not server.stopped.is_set():
+                wait_seconds = NORMAL_INTERVAL
+                try:
+                    payload = collect()
+                    raining = payload.get("realtime", {}).get("raining_now")
+                    cor_id = (payload.get("cor_stage") or {}).get("id") or 1
+                    wait_seconds = ALERT_INTERVAL if (raining or cor_id >= 2) else NORMAL_INTERVAL
+                    with server.condition:
+                        server.collection_error = None
+                        server.interval_seconds = wait_seconds
+                        server.version += 1
+                        server.condition.notify_all()
+                except (OSError, KeyError, TypeError, ValueError, sqlite3.Error) as error:
+                    with server.condition:
+                        server.collection_error = str(error)
+                        server.version += 1
+                        server.condition.notify_all()
+                server.stopped.wait(wait_seconds)
+
+        if not options.offline:
+            threading.Thread(target=worker, daemon=True).start()
+        address = f"http://127.0.0.1:{server.server_port}"
+        print(f"Painel em {address}", flush=True)
+        if options.abrir:
+            threading.Thread(target=webbrowser.open, args=(address,), daemon=True).start()
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            server.stopped.set()
+            with server.condition:
+                server.condition.notify_all()
+
+
+if __name__ == "__main__":
+    main()

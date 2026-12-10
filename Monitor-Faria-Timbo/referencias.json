@@ -1,0 +1,184 @@
+{
+  "basin_metrics": {
+    "name": "Bacia do Rio Faria–Timbó / Sub-bacia do Canal do Cunha",
+    "drainage_area_km2": 62.85,
+    "perimeter_km": 37.01,
+    "compactness_index_kc": 1.28,
+    "form_factor_kf": 0.36,
+    "imperviousness_note": "Ocupação urbana consolidada superior a 80% na baixada, gerando tempo de resposta curto e picos de cheia acentuados.",
+    "channel_shortening_km": 6.43,
+    "channel_shortening_period": "1908–2012",
+    "official_rain_classes_mmh": [
+      {"label": "Fraca", "min": 0.2, "max": 5.0, "color": "#58a6ff"},
+      {"label": "Moderada", "min": 5.1, "max": 25.0, "color": "#ffd166"},
+      {"label": "Forte", "min": 25.1, "max": 50.0, "color": "#ff8f4c"},
+      {"label": "Muito Forte", "min": 50.1, "max": null, "color": "#ff4d5a"}
+    ]
+  },
+  "sections": [
+    {
+      "category": "Artigos Científicos e Teses",
+      "items": [
+        {
+          "authors": "Borges, R. C.; Vieira, P. da C.; Simões Filho, F. F. L.; Lapa, C. M. F.",
+          "year": null,
+          "title": "Efeito da ocupação urbana na drenagem da bacia do Rio Faria-Timbó, RJ",
+          "venue": "Estudo morfométrico e de drenagem urbana (CNEN / UFRJ)",
+          "url": "https://www.researchgate.net/search.Search.html?query=Efeito+da+ocupa%C3%A7%C3%A3o+urbana+na+drenagem+da+bacia+do+Rio+Faria-Timb%C3%B3",
+          "summary": "Quantifica a área de drenagem em 62,85 km², perímetro de 37,01 km, índice de compacidade Kc = 1,28 e índice de forma Kf = 0,36, evidenciando bacia compacta com resposta hidrológica rápida e contraste entre cabeceiras íngremes e baixada altamente impermeabilizada."
+        },
+        {
+          "authors": "Dias, L. S. M.; Cunha, S. B. da",
+          "year": "2025",
+          "title": "Mudanças nos canais fluviais da sub-bacia do Canal do Cunha (RJ): intervenções antrópicas",
+          "venue": "Revista Equador (UFPI), v. 6, n. 2, p. 23–43 (derivado da dissertação UFF, 2023)",
+          "url": "https://doi.org/10.26694/reppggeo.v6i2.7908",
+          "summary": "Analisa a evolução cartográfica de 1908 a 2012 na sub-bacia do Canal do Cunha, quantificando o encurtamento de 6,43 km na rede fluvial por canalizações, retificações, fechamentos de calha e aterramentos na região de Manguinhos."
+        },
+        {
+          "authors": "Buraschi, G. V.",
+          "year": "2015",
+          "title": "Circulação hidrodinâmica no Canal do Fundão e Baía de Guanabara",
+          "venue": "Dissertação de Mestrado · Programa de Engenharia Oceânica (PENo/COPPE/UFRJ)",
+          "url": "https://w1files.solucaoatrio.net.br/atrio/ufrj-peno_upl/THESIS/6000167/2015_mestrando_gabriela_veronica_buraschi_20200404234927370.pdf#page=94",
+          "summary": "Documenta o comportamento estuarino e a inversão de correntes de maré no Canal do Fundão, que recebe a descarga do Canal do Cunha."
+        },
+        {
+          "authors": "Estudo de Sensoriamento Remoto · Canal do Fundão",
+          "year": "2023",
+          "title": "Identificação de poluição hídrica a partir de técnicas de sensoriamento remoto: estudo de caso do Canal do Cunha/Fundão",
+          "venue": "JGeoTec",
+          "url": "https://jgeotec.com.br/wp-content/uploads/2023/05/IDENTIFICACAO-DE-POLUICAO-HIDRICA-A-PARTIR-DE-TECNICAS-DE-SENSORIAMENTO-REMOTO-CASO-DE-ESTUDO-DO.pdf#page=3",
+          "summary": "Documenta a conexão do Canal do Cunha com a abertura sul do Canal do Fundão e a interação com águas da Baía de Guanabara."
+        }
+      ]
+    },
+    {
+      "category": "Livros Técnicos e Modelagem Hidrodinâmica",
+      "items": [
+        {
+          "authors": "Miguez, M. G.; Veról, A. P.; Rezende, O. M.",
+          "year": "2016",
+          "title": "Drenagem Urbana: do projeto tradicional à sustentabilidade",
+          "venue": "Elsevier / Grupo GEN · Rio de Janeiro",
+          "url": "https://www.grupogen.com.br/",
+          "summary": "Obra de referência da escola de drenagem urbana da COPPE/UFRJ sobre transformação do hidrograma por impermeabilização, efeitos de remanso, técnicas compensatórias e resiliência a inundações."
+        },
+        {
+          "authors": "Tucci, C. E. M. & Singh, V. P.",
+          "year": "1993–2005",
+          "title": "Hidrologia: Ciência e Aplicação / Drenagem Urbana · Efeito do sentido da tempestade (storm movement)",
+          "venue": "ABRH / UFRGS · ASCE",
+          "url": "https://www.abrhidro.org.br/",
+          "summary": "Fundamenta o impacto da direção de deslocamento das tempestades: chuvas no sentido montante → jusante acompanham a onda de cheia e amplificam o pico na foz em comparação a chuvas no sentido oposto."
+        },
+        {
+          "authors": "COPPE/UFRJ · Engenharia Oceânica & UERJ",
+          "year": "2015–2024",
+          "title": "Maré meteorológica, ventos S/SE e hidrodinâmica da Baía de Guanabara (Ilha Fiscal / SisBaHiA)",
+          "venue": "ABRHidro / PENo-COPPE",
+          "url": "https://www.abrhidro.org.br/",
+          "summary": "Demonstra que ventos dos quadrantes Sul e Sudeste empilham água na Baía de Guanabara (maré meteorológica positiva), elevando o nível acima da tábua astronômica de Ilha Fiscal e agravando o remanso nos canais de drenagem."
+        },
+        {
+          "authors": "Mascarenhas, F. C. B.; Miguez, M. G.; Veról, A. P.; Carneiro, P. R. F.",
+          "year": "2005–2023",
+          "title": "Modelagem hidrodinâmica urbana (MODCEL) aplicada a bacias da Zona Norte e baixadas do Rio de Janeiro",
+          "venue": "Laboratório Água e Cidade / COPPE-UFRJ · ABRHidro",
+          "url": "https://www.abrhidro.org.br/",
+          "summary": "Base metodológica para interação entre rios, redes pluviais, ruas e maré de jusante em bacias densamente urbanizadas como Faria–Timbó e Canal do Cunha."
+        },
+        {
+          "authors": "USDA-NRCS (SCS-CN) · Kirpich · Shepard (IDW)",
+          "year": "1940–2004",
+          "title": "National Engineering Handbook (NEH-630): SCS Curve Number (AMC I/II/III), Hidrograma Unitário Triangular e Método Racional Urbano",
+          "venue": "USDA Natural Resources Conservation Service / ASCE",
+          "url": "https://directives.nrcs.usda.gov/",
+          "summary": "Equações determinísticas de escoamento superficial Qe=(P−Ia)²/(P−Ia+S), ajuste antecedente de umidade, tempo de concentração urbano, interpolação espacial IDW e atenuação hidráulica por carga na foz."
+        }
+      ]
+    },
+    {
+      "category": "Documentos Oficiais e Redes de Monitoramento",
+      "items": [
+        {
+          "authors": "Fundação Rio-Águas / Prefeitura do Rio",
+          "year": "2021",
+          "title": "Livro Rios do Rio (p. 84) e Plano Municipal de Saneamento Básico — Drenagem e Manejo de Águas Pluviais (p. 54)",
+          "venue": "Prefeitura da Cidade do Rio de Janeiro",
+          "url": "https://fundacaorioaguas.prefeitura.rio/wp-content/uploads/sites/48/2022/05/Arte_Livro_Rios_do_Rio_28x28CM_Fechado_Final_Atualizado_Abr_2021_final.pdf#page=84",
+          "summary": "Identifica as vertentes da Serra dos Pretos Forros (Rio Faria) e Serra do Juramento (Rio Timbó), além do eixo oficial de macrodrenagem até o Canal do Cunha."
+        },
+        {
+          "authors": "Sistema Alerta Rio (Geo-Rio / COR)",
+          "year": "2026",
+          "title": "Telemetria Pluviométrica (5 min a 96 h), Classificação Oficial de Intensidade e Probabilidade de Escorregamento",
+          "venue": "Prefeitura do Rio de Janeiro",
+          "url": "https://alertario.rio.rj.gov.br/tabela-de-dados/",
+          "summary": "Define os limiares oficiais de chuva horária (Fraca <= 5,0; Moderada 5,1–25,0; Forte 25,1–50,0; Muito Forte > 50,0 mm/h) e fornece leituras em tempo real nas estações da bacia."
+        },
+        {
+          "authors": "Centro de Operações Rio (COR)",
+          "year": "2026",
+          "title": "Estágios Operacionais da Cidade (1 a 5) e Boletins de Ocorrências",
+          "venue": "Prefeitura do Rio de Janeiro",
+          "url": "https://cor.rio/estagios-operacionais-da-cidade/",
+          "summary": "Define a escala oficial de 1 (Normalidade) a 5 (Crise) e registra bolsões d'água e alagamentos históricos na Av. Brasil e Rua Leopoldo Bulhões."
+        },
+        {
+          "authors": "CEMADEN & CHM / Marinha do Brasil",
+          "year": "2024–2027",
+          "title": "Rede de Pluviômetros Automáticos (311_24) e Tábuas / Marégrafo da Ilha Fiscal (Estação 50140)",
+          "venue": "MCTI / Diretoria de Hidrografia e Navegação (DHN)",
+          "url": "https://www.marinha.mil.br/chm/tabuas-de-mare-6",
+          "summary": "Fornecem acumulados medidos em estações na bacia (Higienópolis, Pilares, Abolição, Vicente de Carvalho, Penha) e a referência oficial de maré astronômica na Baía de Guanabara."
+        },
+        {
+          "authors": "INEA · Instituto Estadual do Ambiente",
+          "year": "2026",
+          "title": "Sistema de Alerta de Cheias — Estações São Cristóvão (Rio Maracanã) e Guadalupe (Rio Acari)",
+          "venue": "Governo do Estado do Rio de Janeiro",
+          "url": "https://alertadecheias.com.br",
+          "summary": "Referência telemétrica estadual em bacias vizinhas para confirmar remanso estuarino na Baía de Guanabara (São Cristóvão) e saturação regional na Zona Norte (Guadalupe/Acari), sem substituir a leitura direta na bacia Faria–Timbó."
+        }
+      ]
+    },
+    {
+      "category": "Notícias, Jornais e Registros Históricos de Enchentes",
+      "items": [
+        {
+          "authors": "COR Rio",
+          "year": "2024",
+          "title": "Município entrou no Estágio 4 em 14/01/2024 e Estágio 3 em 04/02/2024 (bolsões na Av. Brasil / Manguinhos)",
+          "venue": "Boletins oficiais do Centro de Operações Rio",
+          "url": "https://cor.rio/municipio-do-rio-entrou-no-estagio-3-as-18h35-deste-domingo-04-02-2024/",
+          "summary": "Documentam lâminas e bolsões d'água na Av. Brasil (altura de Manguinhos/Fiocruz) com chuva medida de 30,8 mm/30 min na Penha em 04/02/2024."
+        },
+        {
+          "authors": "O Dia",
+          "year": "2024",
+          "title": "Temporal causa pontos de alagamento e complica volta para casa (31/01/2024)",
+          "venue": "Jornal O Dia",
+          "url": "https://odia.ig.com.br/rio-de-janeiro/2024/01/6785145-temporal-causa-pontos-de-alagamento-e-complica-volta-para-casa.html",
+          "summary": "Registra bolsão d'água na Av. Brasil próximo à Fiocruz e chuva regional de 28,4 mm/30 min na Ilha do Governador."
+        },
+        {
+          "authors": "Voz das Comunidades & COR Rio",
+          "year": "2026",
+          "title": "Chuva forte castiga favelas e Rio entra em Estágio 3: Acari, Maré e Manguinhos sofrem com transbordamento (09/02/2026)",
+          "venue": "Voz das Comunidades / COR Rio",
+          "url": "https://vozdascomunidades.com.br/favelas/chuva-forte-castiga-favelas-e-rio-entra-em-estagio-3-acari-mare-e-manguinhos-sofrem-com-transbordamento-de-rios/",
+          "summary": "Reportagem das 20h10 confirma transbordamento em Manguinhos após 96,4 mm em Piedade e 86,0 mm no Grande Méier (e acumulado antecedente de até 181,8 mm desde 06/02), 39 min após preamar prevista de 0,97 m."
+        },
+        {
+          "authors": "O Dia & COR Rio",
+          "year": "2026",
+          "title": "Temporal atinge o Rio e coloca cidade em Estágio 2 em 07/11/2026",
+          "venue": "Jornal O Dia / COR Rio",
+          "url": "https://odia.ig.com.br/rio-de-janeiro/2026/11/amp/7320254-temporal-atinge-o-rio.html",
+          "summary": "Registra 28,4 mm em Piedade e 34,2 mm no Grande Méier das 15h às 16h durante vazante em Ilha Fiscal, com relato de morador sobre novo transbordamento do Faria–Timbó."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1132 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Faria–Timbó · Monitor de chuva e maré em tempo real</title>
+<style>
+:root{color-scheme:dark;--bg:#080f17;--panel:#101c28;--line:#263747;--text:#eef7fb;--muted:#a1b4c4;--water:#57eadc;--gold:#ffc481;--ok:#47c982;--warn:#ffd166;--alert:#ff8f4c;--crit:#ff5964}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#122433,var(--bg) 60%);font:15px system-ui,sans-serif;color:var(--text)}
+main{max-width:1480px;margin:auto;padding:10px clamp(12px,2.2vw,28px)}header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px;flex-wrap:wrap}
+.eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:.14em;color:var(--water);font-weight:750}h1,h2,p{margin:0}h1{font-size:clamp(24px,2.8vw,32px);line-height:1.05;letter-spacing:-.05em;margin:1px 0 3px}h2{font-size:18px;letter-spacing:-.035em}.muted,small{color:var(--muted)}button,select{font:inherit;color:inherit;background:#142332;border:1px solid var(--line);border-radius:10px;padding:7px 11px;cursor:pointer}button:hover,select:hover{border-color:var(--water)}button[aria-pressed=true]{background:var(--water);color:#062123;border-color:var(--water);font-weight:700}
+.tabs,.toolbar,.legend,.timeline-head,.live-badges{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.live-badges{margin-top:5px}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:650;border:1px solid var(--line);background:#0c1722;color:var(--text)}
+.pill.normal{border-color:#2c7a57;color:#8ee8b5}.pill.observacao{border-color:#4b84b8;color:#99cfff}.pill.atencao{border-color:#c98a32;color:#ffd98e}.pill.critico{border-color:#d14353;color:#ff9aa4;background:#2a1118}.pill.indisponivel{border-color:var(--line);color:var(--muted)}
+.dot-pill{width:7px;height:7px;border-radius:50%;display:inline-block;background:currentColor}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) 275px;gap:14px;align-items:center;padding:10px 16px;margin-bottom:10px;border-left:5px solid var(--ok)}
+.hero.observacao{border-left-color:#58a6ff}.hero.atencao{border-left-color:var(--warn)}.hero.critico{border-left-color:var(--crit);background:linear-gradient(90deg,#251019,var(--panel) 55%)}.hero.indisponivel{border-left-color:var(--line)}
+.hero h2{font-size:clamp(18px,2vw,22px);margin-bottom:2px}.hero p{font-size:12.5px;color:var(--muted)}
+.meter-head{display:flex;justify-content:space-between;align-items:baseline;font-size:12.5px;margin-bottom:5px}.meter-head b{font-size:16px;color:var(--text)}
+.meter-bar{height:9px;border-radius:999px;background:#09141e;border:1px solid var(--line);overflow:hidden}.meter-fill{height:100%;width:4%;background:linear-gradient(90deg,var(--ok),var(--warn),var(--crit));transition:width .3s ease}
+.meter-note{font-size:11px;color:var(--muted);margin-top:4px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:12px;align-items:stretch}.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}.map{height:clamp(360px,54vh,520px);position:relative;isolation:isolate;background:#0b1824}.map:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 65% 40%,#142b3d,#0b1824);z-index:-2}.tiles{position:absolute;inset:0;overflow:hidden;pointer-events:none;opacity:.28;filter:grayscale(1) invert(1) hue-rotate(175deg) sepia(.22);z-index:-1}.tiles img{position:absolute;width:257px;height:257px}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.toolbar{position:absolute;left:10px;top:10px}.toolbar button{background:#0d1a26ed;padding:5px 9px;font-size:12.5px}.toolbar button[aria-pressed=true]{background:var(--water)}.zoom{position:absolute;right:10px;top:10px;display:grid;gap:4px}.zoom button{font-size:17px;line-height:1;width:34px;padding:5px}.map-note{position:absolute;left:10px;bottom:8px;font-size:10.5px;background:#09151dde;padding:3px 7px;border-radius:6px;max-width:calc(100% - 20px)}
+.legend{padding:7px 12px;font-size:11px;color:var(--muted);gap:10px}.dot{display:inline-block;background:var(--water);width:8px;height:8px;border-radius:100%;margin-right:5px}.event-dot{background:var(--gold)}.empty-dot{background:#667d92}.sidebar{padding:12px 14px;display:flex;flex-direction:column;gap:8px}.sidebar select{width:100%;padding:6px 10px}.measures{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.measures div{padding:6px 4px;text-align:center;border-radius:8px;background:#0a141e;border:1px solid var(--line)}.measures b{display:block;font-size:15px;margin-top:1px;font-variant-numeric:tabular-nums}.detail{color:var(--muted);line-height:1.35;font-size:12px}.detail:empty{display:none}.detail a,.map-note a{color:#b2e9ed}
+.lay-list{display:grid;gap:6px}.lay-item{padding:6px 9px;border-radius:8px;background:#0a141e;border:1px solid var(--line);font-size:12px;line-height:1.35}.lay-item strong{display:block;color:var(--text);font-size:11.5px;margin-bottom:1px}.lay-item span{color:var(--muted)}.lay-links{display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;margin-top:2px}.lay-links a{color:#b2e9ed}
+.drawer{margin-top:10px}.drawer>summary{padding:10px 15px;cursor:pointer;font-weight:650;font-size:13.5px;color:var(--text);list-style:none;display:flex;justify-content:space-between;align-items:center}.drawer>summary::after{content:"▾";color:var(--water)}.drawer[open]>summary{border-bottom:1px solid var(--line)}.drawer[open]>summary::after{content:"▴"}.drawer-body{padding:12px}
+@media(max-width:960px){.layout,.hero{grid-template-columns:1fr}.map{height:380px}}
+.station-box{padding:9px 11px;border-radius:10px;background:#0a141e;border:1px solid var(--line);font-size:12px;line-height:1.45;color:var(--muted)}.station-box strong{color:var(--text);display:block;margin-bottom:3px}
+.case{border-left:2px solid var(--gold);padding-left:10px;font-size:12.5px;line-height:1.45;color:var(--muted)}.case strong{color:var(--gold);display:block}.case a,.tides a{color:var(--text)}.timeline{padding:14px 18px;margin-top:14px}.timeline-head{justify-content:space-between}.timeline h2{font-size:19px}.timeline-grid{display:grid;grid-template-columns:repeat(25,1fr);gap:3px;margin-top:12px;height:58px;align-items:end}.timeline-grid button{padding:0;border-radius:3px 3px 0 0;background:#34647a;width:100%;height:var(--bar);min-height:4px}.timeline-grid button[aria-current=true]{background:var(--water)}.timeline-grid button.missing{background:#253441}.timeline input{width:100%;accent-color:var(--water);margin:8px 0 0}.timeline-labels{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}.tides{margin-top:14px;padding-top:11px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);line-height:1.8}[hidden]{display:none!important}
+@media(max-width:550px){main{padding-top:12px}header{align-items:start;flex-direction:column;margin-bottom:10px}.map{height:340px}.toolbar{max-width:calc(100% - 52px)}button,select{font-size:12.5px}}
+.sections{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}.info{padding:16px 19px;line-height:1.45}.info h2{font-size:20px;margin-bottom:8px}.info p,.info li{font-size:13px;color:var(--muted)}.info ul{padding-left:17px;margin:9px 0 0}.info a{color:#b2e9ed}.info table{width:100%;border-collapse:collapse;font-size:13px}.info th,.info td{text-align:left;padding:7px;border-bottom:1px solid var(--line);vertical-align:top}.info td a{display:block}.forecast-row{display:flex;gap:3px;height:42px;align-items:end;margin:9px 0}.forecast-row span{flex:1;background:#4db0ad;height:var(--bar);border-radius:3px 3px 0 0}.forecast-row .no-data{background:#263747}.sections .wide{grid-column:span 3}.sections .span2{grid-column:span 2}@media(max-width:980px){.sections{grid-template-columns:1fr}.sections .wide,.sections .span2{grid-column:auto}}@media(max-width:550px){.info{padding:12px}.info th,.info td{font-size:12px;padding:5px 3px}}
+@media(max-width:600px){.map .toolbar{gap:4px;top:9px;left:9px}.map .toolbar button{padding:6px 8px}}
+.route-info{margin-top:16px}.route-info p+p{margin-top:7px}.route-info strong{color:var(--text)}.route-info .tide-key{color:var(--gold)}
+.case-select{display:flex;gap:10px;align-items:center;margin:16px 0 0;color:var(--muted);font-size:13px}.case-select select{max-width:100%}.evidence-time{font-variant-numeric:tabular-nums;color:var(--text);font-weight:650}.tracks{display:grid;grid-template-columns:minmax(95px,150px) minmax(0,1fr);row-gap:9px;align-items:center;margin:17px 0 8px;color:var(--muted);font-size:12px}.track{position:relative;height:24px;background:#0b1521;border:1px solid var(--line);border-radius:5px;margin:0 6px}.track button,.track span{position:absolute}.track .band{height:14px;top:4px;background:#50d8c1b0;border-radius:3px}.track .marker{top:3px;transform:translateX(-50%);padding:0;height:16px;width:8px;border:1px solid #e1f3fe;background:#78beed;border-radius:4px}.track .marker.event-mark{background:#ffc481;border-color:#ffc481}.track .cursor{width:1px;height:24px;top:-1px;background:#f7fbff;pointer-events:none}.evidence-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:10px}.evidence-grid ul{margin:4px 0 0}.evidence-marks button{padding:1px 5px;margin:1px 4px 1px 0;font-size:12px}.evidence-summary{border-top:1px solid var(--line);padding-top:10px;margin-top:12px}.evidence-summary p+p{margin-top:6px}@media(max-width:700px){.evidence-grid{grid-template-columns:1fr}.case-select{align-items:flex-start;flex-direction:column}}
+.tide-svg{width:100%;height:78px;display:block;margin:10px 0 4px;background:#0a141e;border:1px solid var(--line);border-radius:8px}
+.wind-row{display:flex;gap:12px;align-items:center;margin:8px 0}.wind-compass{width:76px;height:76px;flex:0 0 76px;background:#0a141e;border:1px solid var(--line);border-radius:50%}
+.limitation{margin-top:10px;padding:8px 10px;border-left:2px solid var(--gold);background:#0a141e;font-size:12px;color:var(--muted)}
+.ref-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:12px}@media(max-width:880px){.ref-grid{grid-template-columns:1fr}}
+.ref-group h3{margin:0 0 8px;font-size:15px;color:var(--water)}.ref-group ul{margin:0;padding-left:18px}.ref-group li{margin-bottom:8px}
+.tag{display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:650;border:1px solid var(--line)}
+.tag.seco{color:#a1b4c4}.tag.fraca{color:#7cc0ff;border-color:#2b5d8f}.tag.moderada{color:#ffd166;border-color:#8a6b24}.tag.forte{color:#ff9e64;border-color:#9e4e20}.tag.muito-forte{color:#ff7d87;border-color:#a12c38}.tag.missing{color:#667d92}
+.num{font-variant-numeric:tabular-nums;text-align:right!important}
+.basin-metrics{display:flex;gap:12px;flex-wrap:wrap;margin:8px 0 4px;font-size:12px;color:var(--muted)}.basin-metrics span{background:#0a141e;border:1px solid var(--line);border-radius:8px;padding:5px 9px}.basin-metrics b{color:var(--text)}
+.headwaters-box{border-top:1px solid var(--line);padding:10px 15px;font-size:12px;color:var(--muted)}
+.headwaters-box summary{cursor:pointer;color:var(--text);font-weight:600;user-select:none}
+.headwaters-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:7px;margin-top:10px}
+.headwaters-grid button{display:block;width:100%;text-align:left;padding:7px 9px;border-radius:8px;background:#0a141e;border:1px solid var(--line);font-size:12px;line-height:1.35}
+.headwaters-grid button strong{display:block;color:var(--text)}.headwaters-grid button span{color:var(--muted);font-size:11px}
+.cert-row{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 6px}
+.cert-chip{padding:2px 8px;border-radius:999px;font-size:11px;border:1px solid var(--line);color:var(--muted);background:#0a141e}
+.cert-chip.on{border-color:#57eadc88;color:#d6faf7;background:#102935}
+.math-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:8px;margin:10px 0}
+.math-box{padding:8px 10px;border-radius:9px;background:#0a141e;border:1px solid var(--line);font-size:12px}
+.math-box small{display:block;color:var(--muted);font-size:11px}.math-box b{display:block;font-size:15px;margin-top:2px;font-variant-numeric:tabular-nums;color:var(--text)}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <div class="eyebrow">Monitor de Chuvas e Cheias · Bacia Faria–Timbó</div>
+      <h1>Faria–Timbó</h1>
+      <p class="muted" id="status" aria-live="polite">Carregando fontes…</p>
+    </div>
+    <div class="tabs" aria-label="Visualização">
+      <button id="live" type="button" aria-pressed="true">Agora</button>
+      <button id="history" type="button" aria-pressed="false">Enchentes passadas</button>
+      <button id="notifyBtn" type="button" aria-pressed="false" title="Ativar avisos no navegador quando houver risco">Ativar avisos</button>
+    </div>
+  </header>
+  <section class="card hero normal" id="heroCard" aria-live="polite">
+    <div>
+      <h2 id="heroTitle">Carregando situação da bacia…</h2>
+      <p id="heroSub">Conectando aos medidores de chuva, maré e vento.</p>
+      <div class="live-badges" id="liveBadges" hidden>
+        <span class="pill normal" id="riskPill"><i class="dot-pill"></i><span id="riskText">Aguardando</span></span>
+        <span class="pill" id="certaintyPill">Confiança · —</span>
+        <span class="pill" id="hydroPill">Vazão · —</span>
+        <span class="pill" id="corPill">COR · —</span>
+        <span class="pill" id="tidePill">Maré · —</span>
+        <span class="pill" id="windPill">Vento · —</span>
+        <span class="pill" id="landslidePill">Encostas · —</span>
+      </div>
+    </div>
+    <div id="floodMeterWrap">
+      <div class="meter-head"><span>Chance de alagamento</span><b id="meterPct">—</b></div>
+      <div class="meter-bar"><div class="meter-fill" id="meterFill"></div></div>
+      <div class="meter-note" id="meterNote">Calculado por chuva medida, solo e maré.</div>
+    </div>
+  </section>
+  <div class="layout">
+    <section class="card" aria-label="Mapa da bacia">
+      <div class="map" id="map">
+        <div class="tiles" id="tiles" aria-hidden="true"></div>
+        <canvas id="canvas" aria-label="Mapa dos rios, estações e pontos de chuva. Use a lista de pontos para consultar as leituras pelo teclado."></canvas>
+        <div class="toolbar">
+          <button id="route" type="button" aria-pressed="false">Rota até a Baía</button>
+          <button id="extent" type="button">Bacia inteira</button>
+          <button id="bay" type="button" aria-pressed="false">Baía de Guanabara</button>
+          <button id="districts" type="button" aria-pressed="true">Bairros</button>
+          <button id="motion" type="button" aria-pressed="true">Setas da água</button>
+          <button id="streets" type="button" aria-pressed="false">Ruas</button>
+        </div>
+        <div class="zoom"><button id="zoomIn" aria-label="Aproximar">+</button><button id="zoomOut" aria-label="Afastar">−</button></div>
+        <div class="map-note"><a id="hydroLink" href="https://pgeo3.rio.rj.gov.br/arcgis/rest/services/Meio_Ambiente/Hidrografia/MapServer/0" target="_blank" rel="noopener">Hidrografia · Rio-Águas</a> · <a href="https://pgeo3.rio.rj.gov.br/arcgis/rest/services/Censo/Limites_administrativos_Censo_2022/MapServer/2" target="_blank" rel="noopener">Bairros · IPP</a><span id="ibge" hidden> · <a href="https://www.ibge.gov.br/geociencias/organizacao-do-territorio/malhas-territoriais.html" target="_blank" rel="noopener">Malhas · IBGE</a></span><span id="osm" hidden> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></span></div>
+      </div>
+      <div class="legend"><span><i class="dot"></i>Bairro consultado</span><span><i class="dot" style="background:#7cc0ff"></i>Medidor Alerta Rio</span><span><i class="dot" style="background:#a6da92"></i>Medidor Cemaden</span><span><i class="dot event-dot"></i>Alagamento registrado</span><span style="color:#c9eb89">◇ Nascente no morro</span><span style="color:#86e2d5">◇ Início em galeria/canal</span></div>
+    </section>
+    <aside class="card sidebar" aria-label="Resumo simples da sua região">
+      <div><div class="eyebrow" id="branch">Trecho baixo</div><h2 id="pointName">Manguinhos</h2></div>
+      <select id="points" aria-label="Escolha o bairro"></select>
+      <div class="measures"><div><small>Última 1 h</small><b id="v0">—</b></div><div><small>Últimas 3 h</small><b id="v1">—</b></div><div><small>Últimas 24 h</small><b id="v2">—</b></div></div>
+      <div class="lay-list" id="laySummary">
+        <div class="lay-item"><strong>Chuva na bacia agora</strong><span id="layRain">Aguardando leitura…</span></div>
+        <div class="lay-item"><strong>Saída para a Baía (maré)</strong><span id="layTide">Aguardando tábua de maré…</span></div>
+        <div class="lay-item"><strong>Vento e direção das nuvens</strong><span id="layWind">Aguardando vento…</span></div>
+        <div class="lay-item"><strong>Prefeitura e rios vizinhos</strong><span id="layContext">Aguardando monitoramento…</span></div>
+        <div class="lay-links">
+          <a href="https://alertario.rio.rj.gov.br/radar-meteorologico-do-sumare/imagens-recentes/" target="_blank" rel="noopener">Radar Sumaré ↗</a>
+          <a href="https://alertario.rio.rj.gov.br/radar-mendanha/imagens-recentes/" target="_blank" rel="noopener">Radar Mendanha ↗</a>
+          <a href="https://alertadecheias.com.br" target="_blank" rel="noopener">INEA Maracanã/Acari ↗</a>
+        </div>
+      </div>
+      <p class="detail" id="detail" aria-live="polite"></p>
+      <div class="station-box" id="stationInspect" hidden></div>
+      <p class="detail" id="mapFeature" hidden aria-live="polite"></p>
+      <p class="case" id="event"><strong>Ocorrência documentada</strong>Av. Brasil, altura da Fiocruz. O COR registrou bolsão d’água durante o episódio.<br><a id="corLink" target="_blank" rel="noopener">Ler boletim do COR ↗</a></p>
+    </aside>
+  </div>
+  <section class="card info route-info" id="routeInfo" hidden aria-label="Caminho da água">
+    <h2>Das cabeceiras à Baía de Guanabara</h2>
+    <p><strong>Rio Faria</strong> · Serra dos Pretos Forros, Água Santa. <strong>Rio Timbó</strong> · Serra do Juramento, na região de Cavalcanti.</p>
+    <p><strong>Canal Faria–Timbó → Rio Jacaré (trecho final) → Canal do Cunha → Canal do Fundão (saída sul) → Baía de Guanabara.</strong></p>
+    <p>Losangos indicam o início cartografado dos rios. <span class="tide-key">O trecho âmbar indica a saída ilustrativa no canal de maré, onde a corrente pode inverter.</span> <a id="routeHeads" target="_blank" rel="noopener">Vertentes</a> · <a id="routeTide" target="_blank" rel="noopener">Conexão do Fundão</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">Margens © OpenStreetMap</a>.</p>
+  </section>
+  <label class="case-select" id="caseSelectWrap" hidden>Episódio do replay
+    <select id="replayCase">
+      <option value="2026-02-09">09 fev 2026 · Manguinhos</option>
+      <option value="2026-11-07">07 nov 2026 · Faria–Timbó</option>
+      <option value="2024-02-04">04 fev 2024 · Fiocruz</option>
+    </select>
+  </label>
+  <section class="card timeline info" id="evidenceReplay" hidden aria-label="Replay histórico de chuva, maré e transbordamento">
+    <div class="timeline-head"><div><h2 id="evidenceTitle"></h2><p>Chuva medida, maré prevista e registros locais · horário de Brasília</p></div><button id="evidencePlay" type="button">Reproduzir</button></div>
+    <div class="tracks" id="evidenceTracks"></div>
+    <input id="evidenceCursor" type="range" min="0" step="1" aria-label="Horário do replay de 2026">
+    <div class="timeline-labels"><span id="evidenceStart"></span><span class="evidence-time" id="evidenceTime"></span><span id="evidenceEnd"></span></div>
+    <div class="evidence-grid">
+      <div><strong>Chuva medida pelo Alerta Rio</strong><p id="evidenceRainWindow"></p><ul id="evidenceRain"></ul></div>
+      <div><strong>Tábua de Ilha Fiscal · DHN</strong><ul id="evidenceTides" class="evidence-marks"></ul></div>
+      <div><strong>Registros do episódio</strong><ul id="evidenceEvents" class="evidence-marks"></ul><p id="evidenceLocal"></p></div>
+    </div>
+    <div class="evidence-summary"><p id="evidenceCross"></p><p id="evidenceCompare"></p></div>
+  </section>
+  <section class="card timeline" id="timeline" hidden aria-label="Linha do tempo do replay">
+    <div class="timeline-head"><div><h2>Chuva no ponto selecionado</h2><small id="timelineCaption">Reanálise horária · horário de Brasília</small></div><button id="play">Reproduzir</button></div>
+    <div class="timeline-grid" id="bars"></div><input aria-label="Hora do replay" id="hour" type="range" min="0" max="24" value="21">
+    <div class="timeline-labels"><span>04 fev · 00h</span><span id="tick">21h</span><span>05 fev · 00h</span></div>
+    <p class="tides"><a href="https://www.marinha.mil.br/chm/sites/www.marinha.mil.br.chm/files/dados_de_mare/41_-_porto_do_rio_de_janeiro_2024_ok.pdf#page=1" target="_blank" rel="noopener">Maré astronômica prevista · Ilha Fiscal ↗</a><br>05h04 · 0,6 m &nbsp; / &nbsp; 08h58 · 0,8 m &nbsp; / &nbsp; 17h04 · 0,5 m &nbsp; / &nbsp; 19h28 · 0,2 m</p>
+  </section>
+  <details class="card drawer" id="detailsStations">
+    <summary>Ver medidores por bairro, gráfico de maré, ventos, previsão 24 h e nascentes dos 21 rios</summary>
+    <div class="drawer-body">
+      <details class="headwaters-box" id="headwatersBox" style="border-top:0;padding:0 0 12px">
+        <summary id="headwatersSummary">Nascentes e origens cartografadas dos rios e canais</summary>
+        <div class="headwaters-grid" id="headwatersList"></div>
+      </details>
+      <section class="sections" style="margin-top:0" aria-label="Medidores, maré e previsão">
+        <div class="card info span2" id="alertaRioCard">
+          <h2>Alerta Rio · Pluviômetros na bacia e entorno</h2>
+          <p id="alertaRioStatus">Aguardando primeira coleta.</p>
+          <div style="overflow-x:auto;margin-top:8px">
+            <table>
+              <thead><tr><th>Estação</th><th class="num">15 min</th><th class="num">1 h</th><th class="num">4 h</th><th class="num">24 h</th><th class="num">96 h</th><th>Intensidade (1 h)</th></tr></thead>
+              <tbody id="alertaRioTable"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card info" id="measuredCard">
+          <h2>Cemaden · Acumulado 24 h</h2>
+          <p id="measuredStatus">Aguardando primeira coleta.</p>
+          <ul id="measuredList"></ul>
+        </div>
+        <div class="card info" id="tideCard">
+          <h2>Maré contínua · Ilha Fiscal</h2>
+          <p id="silentStatus">Aguardando primeira coleta.</p>
+          <svg id="tideSvg" class="tide-svg" viewBox="0 0 320 78" preserveAspectRatio="none" aria-label="Curva prevista de maré nas próximas 24 horas"></svg>
+          <ul id="liveTides"></ul>
+        </div>
+        <div class="card info" id="windCard">
+          <h2>Ventos, Baía e Sentido das Nuvens</h2>
+          <div class="wind-row">
+            <svg id="windSvg" class="wind-compass" viewBox="0 0 76 76" aria-label="Rosa dos ventos com eixo da bacia e fluxo em 700 hPa"></svg>
+            <p id="windSummary">Aguardando primeira coleta.</p>
+          </div>
+          <ul id="windDetails"></ul>
+          <p class="limitation" id="windLimit"></p>
+        </div>
+        <div class="card info" id="forecastCard">
+          <h2>Previsão numérica · 24 h</h2>
+          <p id="forecastSummary">Aguardando primeira coleta.</p>
+          <div id="forecastBars" class="forecast-row"></div>
+          <p id="modelCompareNote">GFS / Open-Meteo · barras de 1 h no ponto selecionado.</p>
+        </div>
+        <div class="card info wide" id="neighborsCard">
+          <h2>Confirmadores regionais · Maracanã e Acari</h2>
+          <p id="neighborsSummary">Aguardando primeira coleta.</p>
+          <ul id="neighborsDetails"></ul>
+          <p class="limitation" id="neighborsLimit"></p>
+        </div>
+      </section>
+    </div>
+  </details>
+  <details class="card drawer" id="detailsMath">
+    <summary>Ver contas matemáticas, probabilidade de cheia e estudos científicos</summary>
+    <div class="drawer-body">
+      <section class="sections" id="integration" style="margin-top:0" aria-label="Modelagem matemática e referências científicas">
+        <div class="card info" id="diagCard">
+          <h2>Diagnóstico e Convergência</h2>
+          <p id="diagSummary">Aguardando primeira coleta.</p>
+          <div class="cert-row" id="diagCertainty"></div>
+          <ul id="diagReasons"></ul>
+          <p class="limitation" id="diagLimit"></p>
+        </div>
+        <div class="card info span2" id="hydroModelCard">
+          <h2>Modelagem Hidrológica · IDW, SCS-CN, Onda de Cheia e Remanso</h2>
+          <p id="hydroSummary">Aguardando primeira coleta.</p>
+          <div class="math-grid" id="hydroMathGrid"></div>
+          <p id="hydroEquations" style="font-size:12px;color:var(--muted)"></p>
+          <p class="limitation" id="hydroLimit"></p>
+        </div>
+        <div class="card info wide">
+          <h2>Teste histórico · Manguinhos (previsão de 24 h antes)</h2>
+          <p id="studyStatus">Carregando previsões arquivadas.</p>
+          <table><thead><tr><th>Episódio</th><th>Chuva sem maré</th><th>Chuva + preamar</th></tr></thead><tbody id="study"></tbody></table>
+        </div>
+        <div class="card info wide" id="referencesCard">
+          <h2>Base Científica, Técnica e Documental</h2>
+          <p id="refIntro">Parâmetros morfométricos, limiares operacionais e registros históricos verificados.</p>
+          <div class="basin-metrics" id="basinMetrics"></div>
+          <div class="ref-grid" id="refGrid"></div>
+        </div>
+      </section>
+    </div>
+  </details>
+</main>
+<script src="/replay-evidencias.js"></script>
+<script>
+const el = id => document.getElementById(id);
+const canvas = el("canvas"), ctx = canvas.getContext("2d");
+const staticCanvas = document.createElement("canvas"), staticCtx = staticCanvas.getContext("2d");
+const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+const view = {x:0,y:0,z:13,width:0,height:0};
+const state = {
+  mode:"live",modeLocked:false,selected:"manguinhos",selectedStation:null,selectedHeadwater:null,hour:21,
+  points:[],lines:[],districts:[],headwaters:[],headwaterByCode:{},showDistricts:true,
+  animate:!reduce.matches,streets:false,notifyEnabled:false,lastNotifiedLevel:null,
+  staticKey:""
+};
+const eventLocation = [-43.2443,-22.8752];
+const water = "#57eadc";
+const time = new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",dateStyle:"short",timeStyle:"short"});
+const shortClock = new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",hour:"2-digit",minute:"2-digit"});
+const riverLabels = [
+  ["Rio Faria",[-43.305,-22.900]],["Rio Timbó",[-43.303,-22.876]],
+  ["Canal Faria–Timbó",[-43.255,-22.869]],["Canal do Cunha",[-43.237,-22.877]],
+  ["Rio Jacaré",[-43.274,-22.901]],["Rio Méier",[-43.279,-22.898]],
+  ["Rio dos Frangos",[-43.314,-22.905]],["Rio Faleiro",[-43.309,-22.883]],
+  ["Canal de Manguinhos",[-43.243,-22.888]]
+];
+
+function world(lon,lat,z) {
+  const scale=256*2**z, phi=lat*Math.PI/180;
+  return [(lon+180)/360*scale,(1-Math.asinh(Math.tan(phi))/Math.PI)/2*scale];
+}
+function screen(coordinate) {
+  const [x,y]=world(...coordinate,view.z);
+  return [x-view.x+view.width/2,y-view.y+view.height/2];
+}
+function invalidateStatic(){state.staticKey="";}
+function center(lon,lat,z) {
+  view.z=z; [view.x,view.y]=world(lon,lat,z); invalidateStatic(); redraw();
+}
+function routeMode(active){
+  view.route=active;el("route").setAttribute("aria-pressed",String(active));el("routeInfo").hidden=!active;
+}
+function fit(full) {
+  routeMode(false);
+  view.full=full;view.bay=false;el("bay").setAttribute("aria-pressed","false");el("ibge").hidden=true;
+  const width=view.width;
+  center(full?-43.280:-43.264,full?-22.896:-22.878,full?(width<710?12:13):13);
+  el("extent").textContent=full?"Focar Manguinhos":"Ver toda a bacia";
+}
+function fitRoute(){
+  view.bay=false;view.full=false;routeMode(true);
+  el("bay").setAttribute("aria-pressed","false");el("ibge").hidden=true;
+  el("extent").textContent="Ver toda a bacia";
+  center(-43.270,-22.887,view.width<740?12:13);
+}
+function zoom(amount) {
+  const next=Math.max(11,Math.min(view.z+amount,16)), factor=2**(next-view.z);
+  view.x*=factor;view.y*=factor;view.z=next;invalidateStatic();redraw();
+}
+function tiles(){
+  const holder=el("tiles");
+  if(!state.streets){holder.replaceChildren();return;}
+  const left=view.x-view.width/2,top=view.y-view.height/2,visible=new Set();
+  for(let y=Math.floor(top/256);y<=Math.floor((top+view.height)/256);y++){
+    for(let x=Math.floor(left/256);x<=Math.floor((left+view.width)/256);x++){
+      const key=view.z+"/"+x+"/"+y;visible.add(key);
+      let tile=holder.querySelector('[data-tile="'+key+'"]');
+      if(!tile){
+        tile=document.createElement("img");tile.dataset.tile=key;tile.alt="";
+        tile.src="https://tile.openstreetmap.org/"+key+".png";holder.append(tile);
+      }
+      tile.style.left=(x*256-left)+"px";tile.style.top=(y*256-top)+"px";
+    }
+  }
+  for(const tile of [...holder.children]) if(!visible.has(tile.dataset.tile)) tile.remove();
+}
+function redraw(){tiles();draw(performance.now());}
+function current(){return state.mode==="history"?(selectedEvidence()?null:state.replay?.frames[state.hour]):state.live;}
+function pointValue(id){return current()?.points?.[id]||[null,null,null];}
+const formatMM = value => value===null || value===undefined ? "—" :
+  new Intl.NumberFormat("pt-BR",{maximumFractionDigits:2}).format(value)+" mm";
+const formatNum = value => value===null || value===undefined ? "—" :
+  new Intl.NumberFormat("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1}).format(value);
+const ageLabel = iso => {
+  if(!iso)return "";
+  const mins=Math.max(0,Math.round((Date.now()-Date.parse(iso))/60000));
+  return mins<1?"agora":mins===1?"há 1 min":`há ${mins} min`;
+};
+function strokeOn(target,points,color,width,dash=[]){
+  target.beginPath();points.forEach(([x,y],index)=>index?target.lineTo(x,y):target.moveTo(x,y));
+  target.strokeStyle=color;target.lineWidth=width;target.setLineDash(dash);target.stroke();target.setLineDash([]);
+}
+function stroke(points,color,width,dash=[]){strokeOn(ctx,points,color,width,dash);}
+function dot(x,y,r,color){
+  ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();
+}
+function labelOn(target,text,x,y,color){
+  target.font="600 11px system-ui";target.lineWidth=4;target.strokeStyle="#081420";
+  target.strokeText(text,x,y);target.fillStyle=color;target.fillText(text,x,y);
+}
+function label(text,x,y,color){labelOn(ctx,text,x,y,color);}
+function ringShape(target,points) {
+  points.forEach((coord,index)=>{const [x,y]=screen(coord);if(index)target.lineTo(x,y);else target.moveTo(x,y);});
+  target.closePath();
+}
+function drawDistricts(target,w,h) {
+  const used=[
+    ...riverLabels.map(([,coord])=>screen(coord)),
+    ...state.points.map(([, , ,lat,lon])=>screen([lon,lat])).map(([x,y])=>[x+14,y-6]),
+  ];
+  for(const [index,district] of state.districts.entries()){
+    target.beginPath();district.polygons.forEach(polygon=>polygon.forEach(r=>ringShape(target,r)));
+    target.fillStyle=state.showDistricts?(index%2?"#152936cc":"#192e3bcc"):"#132330cc";
+    target.fill("evenodd");
+    target.strokeStyle=state.showDistricts?"#6d979977":"#3b627499";
+    target.lineWidth=state.showDistricts?.9:.8;target.stroke();
+    if(!state.showDistricts || view.z<12 || !district.center)continue;
+    const [x,y]=screen(district.center);
+    if(x<12||y<85||x>w-50||y>h-25||used.some(([a,b])=>Math.abs(x-a)<64&&Math.abs(y-b)<15))continue;
+    used.push([x,y]);labelOn(target,district.name.toLocaleUpperCase("pt-BR"),x,y,"#b5c7ad");
+  }
+  if(view.z>=12 && state.districts.length){
+    const [bx,by]=screen([-43.214,-22.864]);
+    if(bx>10&&bx<w-80&&by>40&&by<h-20)labelOn(target,"BAÍA DE GUANABARA",bx,by,"#73c5de");
+  }
+}
+function drawGuanabara(target){
+  for(const land of state.guanabara||[]){
+    target.beginPath();land.polygons.forEach(polygon=>polygon.forEach(r=>ringShape(target,r)));
+    target.fillStyle="#263a3de8";target.fill("evenodd");
+    target.strokeStyle="#82ada5a8";target.lineWidth=1.1;target.stroke();
+  }
+  const [x,y]=screen([-43.132,-22.802]);
+  labelOn(target,"BAÍA DE GUANABARA",x,y,"#87d0e8");
+  for(const [name,coord] of [["Ilha do Governador",[-43.220,-22.802]],["Niterói",[-43.108,-22.898]],["São Gonçalo",[-43.025,-22.828]],["Magé",[-43.037,-22.671]],["Caxias",[-43.306,-22.777]],["Canal do Cunha",[-43.237,-22.877]]]){
+    const [x,y]=screen(coord);labelOn(target,name,x,y,"#c2d1c7");
+  }
+}
+function ensureStaticLayer(){
+  const {width:w,height:h}=view;
+  if(!w||!h)return;
+  const key=[view.x.toFixed(2),view.y.toFixed(2),view.z,w,h,!!view.bay,state.showDistricts,state.lines.length,state.districts.length,state.guanabara?.length||0].join("|");
+  if(state.staticKey===key)return;
+  state.staticKey=key;
+  const ratio=devicePixelRatio||1;
+  staticCanvas.width=w*ratio;staticCanvas.height=h*ratio;
+  staticCtx.setTransform(ratio,0,0,ratio,0,0);
+  staticCtx.clearRect(0,0,w,h);staticCtx.lineCap="round";staticCtx.lineJoin="round";
+  const xGrid=((w/2-view.x)%72+72)%72,yGrid=((h/2-view.y)%72+72)%72;
+  for(let x=xGrid;x<w;x+=72) strokeOn(staticCtx,[[x,0],[x,h]],"#68899c16",1);
+  for(let y=yGrid;y<h;y+=72) strokeOn(staticCtx,[[0,y],[w,y]],"#68899c16",1);
+  if(view.bay)drawGuanabara(staticCtx);
+  else drawDistricts(staticCtx,w,h);
+  const riverHit=[];
+  for(const line of state.lines){
+    const points=line.coords.map(screen), dash=line.covered?[4,5]:[];
+    riverHit.push({line,points});
+    strokeOn(staticCtx,points,line.main?"#36cadd32":"#528aa62a",line.main?9:5,dash);
+    strokeOn(staticCtx,points,line.main?"#58e2e0":"#6c9db6",line.main?2.5:1.3,dash);
+  }
+  state.riverHit=riverHit;
+  if(state.lines.length && !view.bay && view.z>=12){
+    for(const [name,coord] of riverLabels){
+      const [x,y]=screen(coord);labelOn(staticCtx,name,x,y,"#9de7f2");
+    }
+  }
+}
+function routeTrack(segments, now, spacing, delay){
+  let meters=0;
+  const lines=[];
+  for(const segment of segments){
+    const path=segment.coordinates.map(screen), tidal=segment.kind==="tidal";
+    const color=tidal?"#ffc481":"#79fbef";
+    stroke(path,tidal?"#e9a45345":"#3feadc42",10);
+    stroke(path,color,tidal?2.6:3,tidal?[6,5]:[]);
+    for(let i=1;i<path.length;i++){
+      const start=path[i-1],end=path[i],length=Math.hypot(end[0]-start[0],end[1]-start[1]);
+      if(length)lines.push({start,end,length,position:meters,color});
+      meters+=length;
+    }
+  }
+  const base=state.animate?(now/32+delay)%spacing:spacing*.42;
+  let index=0;
+  for(let offset=base;offset<meters;offset+=spacing){
+    while(index<lines.length-1 && lines[index].position+lines[index].length<offset)index++;
+    const {start,end,length,position,color}=lines[index];
+    const dx=(end[0]-start[0])/length,dy=(end[1]-start[1])/length;
+    const x=start[0]+dx*(offset-position),y=start[1]+dy*(offset-position);
+    const arrow=[[x-dx*5-dy*3,y-dy*5+dx*3],[x,y],[x-dx*5+dy*3,y-dy*5-dx*3]];
+    stroke(arrow,"#072032",5);stroke(arrow,color,2.3);
+  }
+}
+function drawWaterRoute(now){
+  const route=state.waterRoute;
+  if(!route)return;
+  if(view.route){
+    for(const [index,branch] of route.branches.entries())routeTrack(branch.segments,now,46,index*18);
+    routeTrack(route.common,now,46,9);
+    const [cx,cy]=screen(route.confluence);dot(cx,cy,8,"#132b39");dot(cx,cy,4,"#8cf5ed");
+    if(view.width>620)label("Confluência",cx-82,cy+15,"#aaf9ee");
+  }else{
+    routeTrack([route.common.at(-1)],now,view.bay?30:48,0);
+  }
+  const [x,y]=screen(route.mouth);
+  dot(x,y,6,"#392c29");dot(x,y,3.5,"#ffc481");
+  if(view.width>560)label("Canal do Fundão · saída sul",x-92,y-11,"#ffc481");
+}
+function stationColor(code){
+  return {seco:"#a6da92",fraca:"#7cc0ff",moderada:"#ffd166",forte:"#ff8f4c","muito-forte":"#ff5964",missing:"#667d92"}[code]||"#7cc0ff";
+}
+function draw(now){
+  const {width:w,height:h}=view;
+  if(!w||!h)return;
+  ensureStaticLayer();
+  ctx.clearRect(0,0,w,h);
+  ctx.drawImage(staticCanvas,0,0,w,h);
+  ctx.lineCap="round";ctx.lineJoin="round";
+  if(state.animate && !view.route){
+    for(const {line,points} of state.riverHit||[]){
+      if(!line.direction)continue;
+      const path=line.direction===1?points:points.slice().reverse();
+      const lengths=path.slice(1).map((p,i)=>Math.hypot(p[0]-path[i][0],p[1]-path[i][1]));
+      const total=lengths.reduce((a,b)=>a+b,0);
+      for(let d=(now/35)%44;d<total;d+=44){
+        let distance=d, i=0;
+        while(i<lengths.length-1 && distance>lengths[i])distance-=lengths[i++];
+        const t=lengths[i]?distance/lengths[i]:0;
+        dot(path[i][0]+t*(path[i+1][0]-path[i][0]),path[i][1]+t*(path[i+1][1]-path[i][1]),2.1,"#d5fff9");
+      }
+    }
+  }
+  drawWaterRoute(now);
+  const headLabelPos=[];
+  for(const head of state.headwaters){
+    if(view.z<11.5)continue;
+    const [x,y]=screen(head.point);
+    const isSelected=state.selectedHeadwater && ((head.cod_hidro && state.selectedHeadwater.cod_hidro===head.cod_hidro) || state.selectedHeadwater.point===head.point);
+    const fill=head.nature==="natural"?"#c9eb89":"#86e2d5";
+    if(isSelected)dot(x,y,10,fill+"44");
+    ctx.save();ctx.translate(x,y);ctx.rotate(Math.PI/4);
+    ctx.fillStyle=fill;ctx.strokeStyle="#081420";ctx.lineWidth=1.4;
+    const sz=isSelected?4.5:3.3;ctx.fillRect(-sz,-sz,sz*2,sz*2);ctx.strokeRect(-sz,-sz,sz*2,sz*2);ctx.restore();
+    const isMain=["RIO FARIA","RIO TIMBO"].includes(head.river);
+    if((isMain && (w>620 || view.route)) || isSelected || view.z>=13.3){
+      if(!isMain && !isSelected && headLabelPos.some(([lx,ly])=>Math.hypot(x-lx,y-ly)<58))continue;
+      headLabelPos.push([x,y]);
+      const title=isMain && view.route ? (head.river==="RIO FARIA"?"Faria":"Timbó")+" · cabeceira" :
+        (isMain ? head.region : (head.label||head.river));
+      label(title,x+8,y+12,fill);
+    }
+  }
+  if(view.bay){
+    const [x,y]=screen([-43.1667,-22.8967]);dot(x,y,4,"#ffc481");label("Ilha Fiscal · tábua de maré",x+8,y-8,"#ffc481");
+  }
+  const stationHit=[];
+  if(state.mode==="live"){
+    for(const station of state.live?.measured?.entries||[]){
+      if(station.mm===null)continue;
+      const [x,y]=screen([station.lon,station.lat]);ctx.fillStyle="#a6da92";ctx.fillRect(x-4,y-4,8,8);
+      stationHit.push([x,y,{kind:"cemaden",data:station}]);
+    }
+    for(const st of state.live?.alerta_rio?.stations||[]){
+      if(st.lat==null||st.lon==null)continue;
+      const [x,y]=screen([st.lon,st.lat]), color=stationColor(st.intensity?.code);
+      const selected=state.selectedStation?.id===st.id;
+      dot(x,y,selected?11:7,color+"38");
+      dot(x,y,selected?5.5:4.2,color);
+      if(selected || (w>680 && st.mm_1h>=0.2)) label(st.name,x+8,y+12,color);
+      stationHit.push([x,y,{kind:"alerta_rio",data:st}]);
+    }
+  }
+  state.stationHit=stationHit;
+  if(state.mode==="history"&&!view.bay){
+    const event=selectedEvidence(), [x,y]=screen(event?.point||eventLocation);
+    const documented=!event||event.known_by&&state.evidenceInstant>=Date.parse(event.known_by);
+    dot(x,y,12,documented?"#ffc48155":"#ffc48123");dot(x,y,documented?5:3.5,"#ffc481");
+    label(event?.map_label||"Av. Brasil · Fiocruz",x+13,y+16,"#ffc481");
+  }
+  const hit=[];
+  for(const [id,name,,lat,lon] of view.bay?[]:state.points){
+    const [x,y]=screen([lon,lat]),active=id===state.selected,available=pointValue(id).some(v=>v!==null);
+    hit.push([x,y,id]);dot(x,y,active?13:8,active?"#57eadc3f":"#09141e");
+    dot(x,y,active?6:4,available?water:"#8297a8");
+    if(active || w>650)label(name,x+10,y-8,active?"#eafefd":"#a5b8c8");
+  }
+  state.hit=hit;
+}
+function renderStationInspector(){
+  const box=el("stationInspect"), sel=state.selectedStation;
+  if(!sel || state.mode!=="live"){box.hidden=true;return;}
+  box.hidden=false;box.replaceChildren();
+  const title=document.createElement("strong");
+  if(sel.kind==="alerta_rio"){
+    const st=sel.data;
+    title.textContent=`Alerta Rio · ${st.name}`;
+    box.append(title,
+      document.createTextNode(`${st.role} · ${st.intensity?.label||"—"}`),
+      document.createElement("br"),
+      document.createTextNode(`15m: ${formatMM(st.mm_15m)} · 1h: ${formatMM(st.mm_1h)} · 4h: ${formatMM(st.mm_4h)}`),
+      document.createElement("br"),
+      document.createTextNode(`24h: ${formatMM(st.mm_24h)} · 96h: ${formatMM(st.mm_96h)} (${shortClock.format(new Date(st.reading_time))})`)
+    );
+  }else{
+    const st=sel.data;
+    title.textContent=`Cemaden · ${st.name}`;
+    box.append(title,document.createTextNode(`Acumulado 24 h: ${formatMM(st.mm)}`));
+  }
+}
+function renderTideCurve(tideState, tides){
+  const svg=el("tideSvg");
+  svg.replaceChildren();
+  const curve=tideState?.curve||[];
+  if(!curve.length){svg.setAttribute("hidden","");return;}
+  svg.removeAttribute("hidden");
+  const W=320,H=78,padY=10;
+  const heights=curve.map(p=>p.height);
+  const minH=Math.min(0,...heights), maxH=Math.max(1.4,...heights);
+  const scaleY=h=>H-padY-((h-minH)/(maxH-minH||1))*(H-padY*2);
+  const t0=Date.parse(curve[0].time), span=Date.parse(curve.at(-1).time)-t0||1;
+  const scaleX=t=>(Date.parse(t)-t0)/span*W;
+  const pts=curve.map(p=>`${scaleX(p.time).toFixed(1)},${scaleY(p.height).toFixed(1)}`).join(" ");
+  const ns="http://www.w3.org/2000/svg";
+  const area=document.createElementNS(ns,"polygon");
+  area.setAttribute("points",`0,${H} ${pts} ${W},${H}`);
+  area.setAttribute("fill","rgba(87,234,220,0.14)");
+  const line=document.createElementNS(ns,"polyline");
+  line.setAttribute("points",pts);line.setAttribute("fill","none");
+  line.setAttribute("stroke","#57eadc");line.setAttribute("stroke-width","2");
+  svg.append(area,line);
+  for(const t of tides||[]){
+    const cx=scaleX(t.time), cy=scaleY(t.height);
+    if(cx<0||cx>W)continue;
+    const c=document.createElementNS(ns,"circle");
+    c.setAttribute("cx",cx.toFixed(1));c.setAttribute("cy",cy.toFixed(1));c.setAttribute("r","3.2");
+    c.setAttribute("fill",t.kind==="preamar"?"#ffc481":"#7cc0ff");
+    svg.append(c);
+  }
+}
+function maybeNotify(rt){
+  if(!state.notifyEnabled || !rt || !("Notification" in window) || Notification.permission!=="granted")return;
+  const cert=rt.certainty||{};
+  const early=rt.level==="observacao" && cert.notify_early;
+  const shouldNotify=rt.level==="atencao" || rt.level==="critico" || early;
+  const key=rt.level+(early?":early":"");
+  if(shouldNotify && state.lastNotifiedLevel!==key){
+    state.lastNotifiedLevel=key;
+    const prefix=early?"Pré-alerta antecipado · ":rt.label+" · ";
+    const certText=cert.label?`Certeza ${cert.label} (${cert.score}/${cert.max_score}). `:"";
+    new Notification("Monitor Faria–Timbó · "+prefix+(early?rt.label:("Certeza "+(cert.label||"—"))),{
+      body:certText+(rt.reasons||[]).join(" ")
+    });
+  }else if(rt.level==="normal"){
+    state.lastNotifiedLevel=null;
+  }
+}
+function update(){
+  const point=state.points.find(point=>point[0]===state.selected);
+  if(point){
+    el("points").value=point[0];el("branch").textContent=point[2];el("pointName").textContent=point[1];
+  }
+  const frame=current(), past=state.mode==="history", source=past?state.replay:state.live;
+  const evidence=selectedEvidence();
+  const stale=!past && frame && Date.now()-Date.parse(frame.end)>90*60000;
+  pointValue(state.selected).forEach((value,index)=>{
+    el("v"+index).textContent=value===null?"—":new Intl.NumberFormat("pt-BR",{maximumFractionDigits:2}).format(value)+" mm";
+  });
+  const detail=el("detail");detail.replaceChildren();
+  if(frame && source){
+    const a=document.createElement("a");a.href=source.url;a.target="_blank";a.rel="noopener";a.textContent=source.source;
+    detail.append(a,document.createElement("br"),"Fim da janela · "+time.format(new Date(frame.end))+(stale?" · leitura antiga":""));
+  }else detail.textContent=evidence?"As leituras medidas disponíveis são totais por estação. Consulte as janelas no replay abaixo.":past?"Série histórica indisponível. O registro do COR continua no mapa.":"Aguardando uma coleta válida. As janelas sem leitura aparecem com traço.";
+
+  const count=Object.values(frame?.points||{}).filter(values=>values.every(v=>v!==null)).length;
+  if(past){
+    const mode=evidence?evidence.label+" · documentação do episódio":"04 fev 2024 · replay · "+count+"/"+state.points.length+" pontos completos";
+    el("status").textContent=mode+(state.lines.length?"":" · camada hidrográfica indisponível");
+  }else{
+    const ar=state.live?.alerta_rio, cem=state.live?.measured;
+    const arAge=ar?.published?"Alerta Rio "+ageLabel(ar.published):"Alerta Rio indisponível";
+    const cemAge=cem?.published?"Cemaden "+ageLabel(cem.published):"Cemaden indisponível";
+    const cycle=state.intervalSeconds?`ciclo ${Math.round(state.intervalSeconds/60)} min`:"";
+    el("status").textContent=(state.error?"Coleta com falha: "+state.error+" · ":"")+[arAge,cemAge,cycle].filter(Boolean).join(" · ");
+  }
+  el("liveBadges").hidden=past;
+  el("floodMeterWrap").hidden=past;
+  el("laySummary").hidden=past;
+  el("detailsStations").hidden=past;
+  el("timeline").hidden=!past||!!evidence;el("event").hidden=!past||!!evidence;
+  el("caseSelectWrap").hidden=!past||!state.evidence;el("evidenceReplay").hidden=!evidence;
+  el("history").setAttribute("aria-pressed",String(past));el("live").setAttribute("aria-pressed",String(!past));
+  if(past){
+    el("heroCard").className="card hero observacao";
+    el("heroTitle").textContent=evidence?evidence.label:"Replay histórico de chuva e maré";
+    el("heroSub").textContent="Use a linha do tempo abaixo para comparar a chuva e a maré com o horário do alagamento.";
+  }
+  el("hour").value=state.hour;el("tick").textContent=String(state.hour%24).padStart(2,"0")+"h";
+  const bars=el("bars");
+  if(past&&!evidence){
+    const values=Array.from({length:25},(_,i)=>state.replay?.frames[i]?.points?.[state.selected]?.[0]??null);
+    const peak=Math.max(1,...values);
+    if(!bars.children.length){
+      values.forEach((_,index)=>{
+        const bar=document.createElement("button");bar.type="button";
+        bar.onclick=()=>{state.hour=index;update();};bars.append(bar);
+      });
+    }
+    values.forEach((value,index)=>{
+      const bar=bars.children[index];bar.style.setProperty("--bar",(value===null?8:Math.max(8,value/peak*100))+"%");
+      bar.classList.toggle("missing",value===null);
+      bar.setAttribute("aria-current",String(index===state.hour));
+      bar.title=String(index%24).padStart(2,"0")+"h · "+(value===null?"sem leitura":value+" mm");
+      bar.setAttribute("aria-label",bar.title);
+    });
+  }
+  renderStationInspector();
+  updateIntegration();
+  draw(performance.now());
+}
+function updateIntegration(){
+  const live=state.live, measured=live?.measured, model=live?.forecast, ar=live?.alerta_rio, cor=live?.cor_stage, rt=live?.realtime, ts=live?.tide_state;
+  const showLive=state.mode==="live";
+  for(const id of ["diagCard","alertaRioCard","measuredCard","tideCard","windCard","forecastCard","neighborsCard","hydroModelCard"])el(id).hidden=!showLive;
+
+  if(rt){
+    el("riskPill").className="pill "+rt.level;
+    el("riskText").textContent=rt.label;
+    const cert=rt.certainty||{};
+    const cpill=el("certaintyPill");
+    cpill.textContent=cert.label?`Confiança · ${cert.label} (${cert.score}/${cert.max_score})${cert.notify_early?" · Pré-alerta":""}`:"Confiança · —";
+    cpill.className="pill "+(cert.level==="muito_alta"?"critico":cert.level==="alta"?"atencao":cert.level==="moderada"?"observacao":"normal");
+    if(showLive){
+      el("heroCard").className="card hero "+rt.level;
+      const headlines={
+        normal:["Tudo tranquilo agora","Sem chuva forte na bacia. Os rios e canais têm folga para escoar para a Baía."],
+        observacao:[cert.notify_early?"Pré-alerta · atenção redobrada":"Chuva fraca ou previsão sob observação",
+          cert.notify_early?"Chuva nos morros ou maré desfavorável pede atenção antes que a água chegue à baixada.":"Acompanhe se a chuva ganhar força nas próximas horas."],
+        atencao:["Risco moderado de alagamento","Chuva significativa ou solo já encharcado pressionando os canais da bacia."],
+        critico:["Risco alto de transbordamento!","Chuva forte somada à dificuldade de escoamento para a Baía de Guanabara."],
+        indisponivel:["Medidores temporariamente sem sinal","Aguardando nova leitura dos pluviômetros municipais e federais."]
+      };
+      const [ht,hs]=headlines[rt.level]||headlines.normal;
+      el("heroTitle").textContent=ht;
+      el("heroSub").textContent=rt.reasons?.length?rt.reasons.slice(0,2).join(" "):hs;
+
+      const mx=rt.maxima||{};
+      const rainTxt=!rt.raining_now?"Sem chuva significativa agora nas estações da bacia.":
+        `Máxima de ${formatMM(mx.mm_1h)} na última hora (${mx.station_1h||"—"})${mx.mm_15m>=2?" e "+formatMM(mx.mm_15m)+" em 15 min":""}.${live?.propagation?.active?" "+live.propagation.summary:""}`;
+      el("layRain").textContent=rainTxt+(rt.saturated?" Solo/drenagem já saturados pelos últimos dias.":"");
+    }
+    el("diagSummary").textContent=rt.label+(cert.explanation?" — "+cert.explanation:"")+(live?.captured?" · "+time.format(new Date(live.captured)):"");
+    const cRow=el("diagCertainty");cRow.replaceChildren();
+    for(const sig of cert.signals||[]){
+      const chip=document.createElement("span");
+      chip.className="cert-chip"+(sig.active?" on":"");
+      chip.textContent=(sig.active?"✓ ":"○ ")+sig.name;
+      cRow.append(chip);
+    }
+    const rList=el("diagReasons");rList.replaceChildren();
+    for(const r of rt.reasons?.length?rt.reasons:["Sem chuva significativa nas estações da bacia e maré sob acompanhamento normal."]){
+      const li=document.createElement("li");li.textContent=r;rList.append(li);
+    }
+    el("diagLimit").textContent=rt.limitation;
+    maybeNotify(rt);
+  }
+  if(cor){
+    const cp=el("corPill");
+    cp.textContent=cor.stage?`COR · ${cor.stage}`:"COR · indisponível";
+    cp.style.borderColor=cor.color||"var(--line)";
+  }
+  const ls=ar?.landslide;
+  el("landslidePill").textContent=ls?.guanabara?`Escorregamento (Guanabara) · ${ls.guanabara}`:"Escorregamento · —";
+
+  const curTide=ts?.current;
+  el("tidePill").textContent=curTide?`Maré · ${curTide.height_m.toLocaleString("pt-BR",{minimumFractionDigits:2})} m (${curTide.phase})`:"Maré · —";
+  if(showLive){
+    el("layTide").textContent=curTide?
+      `${curTide.height_m.toLocaleString("pt-BR",{minimumFractionDigits:2})} m (${curTide.phase}) · ${rt?.near_high_tide?"maré cheia segura a saída do Canal do Cunha":"com folga para a água desaguar na Baía"}.`
+      :"Sem cálculo da tábua de maré no momento.";
+  }
+
+  const windCur=live?.wind?.current;
+  if(windCur){
+    const s=windCur.surface, l7=windCur.level_700hpa;
+    el("windPill").textContent=`Vento ${s.from_cardinal} ${Math.round(s.speed_kmh||0)} km/h · Nuvens → ${l7.to_cardinal}`;
+    if(showLive){
+      el("layWind").textContent=`Vento de ${s.from_cardinal} (${Math.round(s.speed_kmh||0)} km/h) · nuvens indo para ${l7.to_cardinal}. ${windCur.bay_surge.risk==="baixo"?"Sem empilhamento relevante na Baía.":windCur.bay_surge.note}`;
+    }
+  }else{
+    el("windPill").textContent="Vento / Nuvens · —";
+    if(showLive)el("layWind").textContent="Aguardando atualização do vento.";
+  }
+  if(showLive){
+    const corTxt=cor?.stage?`Prefeitura (COR): ${cor.stage}`:"COR indisponível";
+    const nbTxt=live?.neighbors?.regional_saturation?"Rios vizinhos (Maracanã/Acari) também pressionados.":"Rios vizinhos (Maracanã e Acari) sem sinal crítico.";
+    el("layContext").textContent=`${corTxt} · ${nbTxt}`;
+  }
+
+  const windSvg=el("windSvg"), windList=el("windDetails");
+  windSvg.replaceChildren();windList.replaceChildren();
+  if(windCur){
+    const ns="http://www.w3.org/2000/svg";
+    const add=(tag,attrs)=>{const n=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));windSvg.append(n);return n;};
+    add("circle",{cx:38,cy:38,r:33,fill:"none",stroke:"#263747","stroke-width":1});
+    // Eixo aproximado da bacia (72° ENE)
+    const bRad=(72-90)*Math.PI/180;
+    add("line",{x1:38-Math.cos(bRad)*22,y1:38-Math.sin(bRad)*22,x2:38+Math.cos(bRad)*26,y2:38+Math.sin(bRad)*26,stroke:"#57eadc88","stroke-width":3,"stroke-linecap":"round"});
+    // Vetor para onde vão as nuvens (700 hPa)
+    if(windCur.level_700hpa?.to_deg!=null){
+      const cRad=(windCur.level_700hpa.to_deg-90)*Math.PI/180;
+      add("line",{x1:38,y1:38,x2:38+Math.cos(cRad)*27,y2:38+Math.sin(cRad)*27,stroke:"#ffc481","stroke-width":2.5,"stroke-linecap":"round"});
+      add("circle",{cx:38+Math.cos(cRad)*27,cy:38+Math.sin(cRad)*27,r:3,fill:"#ffc481"});
+    }
+    // Vetor para onde sopra o vento de superfície (10 m -> from_deg + 180)
+    if(windCur.surface?.from_deg!=null){
+      const sRad=((windCur.surface.from_deg+180)-90)*Math.PI/180;
+      add("line",{x1:38,y1:38,x2:38+Math.cos(sRad)*20,y2:38+Math.sin(sRad)*20,stroke:"#7cc0ff","stroke-width":2,"stroke-dasharray":"3 2"});
+    }
+    add("text",{x:38,y:12,"text-anchor":"middle",fill:"#a1b4c4","font-size":8});
+    windSvg.lastChild.textContent="N";
+    const s=windCur.surface, l7=windCur.level_700hpa, l8=windCur.level_850hpa;
+    el("windSummary").textContent=`Superfície (10 m): ${s.from_cardinal} ${formatNum(s.speed_kmh)} km/h (rajadas ${formatNum(s.gusts_kmh)} km/h) · Pressão ${formatNum(s.pressure_hpa)} hPa. Nuvens (700 hPa): de ${l7.from_cardinal} → para ${l7.to_cardinal} (${formatNum(l7.speed_kmh)} km/h).`;
+    item(windList,`Empilhamento na baía: ${windCur.bay_surge.risk.toUpperCase()} — ${windCur.bay_surge.note}`);
+    item(windList,`Sentido na bacia (700 hPa): ${l7.note}`);
+    item(windList,`Baixos níveis (850 hPa · ${l8.from_cardinal} ${formatNum(l8.speed_kmh)} km/h): ${l8.note}`);
+    if(live?.propagation?.summary)item(windList,`Pluviômetros agora: ${live.propagation.summary}`);
+    for(const rad of live.wind?.radars||[]){
+      const a=document.createElement("a");a.href=rad.url;a.target="_blank";a.rel="noopener";a.textContent=rad.name;
+      item(windList,"").append(a);
+    }
+    el("windLimit").textContent=live.wind?.limitation||"";
+  }else{
+    el("windSummary").textContent=live?.wind?.error||"Aguardando primeira coleta de vento.";
+    el("windLimit").textContent=live?.wind?.limitation||"";
+  }
+
+  const nb=live?.neighbors, nbList=el("neighborsDetails");
+  nbList.replaceChildren();
+  if(nb){
+    el("neighborsSummary").textContent=nb.summary;
+    const m=nb.maracana_mangue, a=nb.acari_zona_norte;
+    if(m)item(nbList,`Maracanã / Mangue (${m.station_count} estações Alerta Rio): máx 1 h ${formatMM(m.max_1h)} · 24 h ${formatMM(m.max_24h)} · 96 h ${formatMM(m.max_96h)} (${m.station_1h||"—"}).`);
+    if(a)item(nbList,`Acari / Zona Norte (${a.station_count} estações Alerta Rio): máx 1 h ${formatMM(a.max_1h)} · 24 h ${formatMM(a.max_24h)} · 96 h ${formatMM(a.max_96h)} (${a.station_1h||"—"}).`);
+    for(const st of nb.inea_stations||[]){
+      const lvl=st.level_m!=null?` · nível ${formatNum(st.level_m)} m (${st.status})`:" · consulta via portal oficial";
+      const li=item(nbList,`INEA · ${st.name} (${st.river}): ${st.role}${lvl} `);
+      const link=document.createElement("a");link.href=st.portal_url;link.target="_blank";link.rel="noopener";link.textContent="Abrir INEA Alerta de Cheias ↗";
+      li.append(link);
+    }
+    el("neighborsLimit").textContent=nb.limitation||"";
+  }else{
+    el("neighborsSummary").textContent="Aguardando primeira coleta das bacias vizinhas.";
+    el("neighborsLimit").textContent="";
+  }
+
+  const hy=live?.hydrology, hyGrid=el("hydroMathGrid");
+  hyGrid.replaceChildren();
+  if(hy?.available){
+    const inp=hy.inputs, pr=hy.parameters, hg=hy.hydrograph, th=hy.tide_hydraulics, fp=hy.flood_probability;
+    el("hydroPill").textContent=`Qp ${formatNum(hg.qp_effective_m3s)} m³/s · P(cheia) ${formatNum(fp.prob_pct)}%`;
+    el("meterPct").textContent=`${formatNum(fp.prob_pct)}%`;
+    el("meterFill").style.width=Math.max(4,Math.min(100,fp.prob_pct))+"%";
+    el("meterNote").textContent=`Margem estimada: ${formatNum(fp.prob_band_pct[0])}% a ${formatNum(fp.prob_band_pct[1])}% · confiança ${rt?.certainty?.label||"—"}.`;
+    el("hydroSummary").textContent=`Lâmina espacial IDW (p=2, ${inp.station_count} estações): ${formatMM(inp.p1h_idw_mm)}/1 h · ${formatMM(inp.p4h_idw_mm)}/4 h · ${formatMM(inp.p96h_idw_mm)}/96 h (${pr.amc_class}).`;
+    for(const [k,v] of [
+      ["Curve Number (CN)",`${formatNum(pr.cn_effective)} (S=${formatNum(pr.s_mm)} mm · Ia=${formatNum(pr.ia_mm)} mm)`],
+      ["Tempo de concentração (tc)",`${formatNum(pr.tc_min)} min (${pr.tc_h} h · L=${pr.thalweg_km} km)`],
+      ["Escoamento efetivo (Qe)",`${formatMM(hg.qe_1h_mm)} (1 h) · ${formatMM(hg.qe_4h_mm)} (4 h)`],
+      ["Vazão de pico efetiva (Qp)",`${formatNum(hg.qp_effective_m3s)} m³/s [banda ${formatNum(hg.qp_band_m3s[0])}–${formatNum(hg.qp_band_m3s[1])}]`],
+      ["Maré total e fator de foz (ψ)",`${th.total_tide_m.toLocaleString("pt-BR",{minimumFractionDigits:2})} m · ψ=${th.psi_foz} (cap. ${formatNum(th.effective_capacity_m3s)} m³/s)`],
+      ["Razão de carga e risco",`R=${fp.load_ratio} · P=${formatNum(fp.prob_pct)}% [${formatNum(fp.prob_band_pct[0])}–${formatNum(fp.prob_band_pct[1])}%]`],
+    ]){
+      const box=document.createElement("div");box.className="math-box";
+      box.append(Object.assign(document.createElement("small"),{textContent:k}),Object.assign(document.createElement("b"),{textContent:v}));
+      hyGrid.append(box);
+    }
+    el("hydroEquations").textContent=`Equações: SCS-CN Qe=(P−Ia)²/(P−Ia+S) · HU Triangular qp=0,208·A·Qe/Tp (A=${pr.area_km2} km², fator tempestade ×${pr.storm_factor}) · Racional 15 min · Atenuação √(ΔH/ΔH₀) · Logística P(cheia) calibrada em 2024/2026 (±${formatNum(fp.error_halfwidth_pct)} p.p.).`;
+    el("hydroLimit").textContent=hy.limitation;
+  }else{
+    el("hydroPill").textContent="Vazão Qp · —";
+    el("meterPct").textContent="—";
+    el("meterFill").style.width="4%";
+    el("meterNote").textContent="Aguardando medidores para estimar risco.";
+    el("hydroSummary").textContent=hy?.reason||"Aguardando primeira coleta para equacionamento hidrológico.";
+    el("hydroEquations").textContent="";
+    el("hydroLimit").textContent=hy?.limitation||"";
+  }
+
+  const arBody=el("alertaRioTable");arBody.replaceChildren();
+  if(ar?.stations?.length){
+    el("alertaRioStatus").textContent=`Publicação ${time.format(new Date(ar.published))} (${ageLabel(ar.published)})`+(ar.error?" · "+ar.error:"");
+    for(const st of ar.stations){
+      const tr=arBody.insertRow();
+      const nameTd=tr.insertCell();
+      const btn=document.createElement("button");btn.type="button";btn.style.cssText="padding:2px 6px;font-size:12px";
+      btn.textContent=st.name;
+      btn.onclick=()=>{state.selectedStation={kind:"alerta_rio",data:st};renderStationInspector();if(st.lat&&st.lon)center(st.lon,st.lat,13);};
+      nameTd.append(btn);
+      for(const val of [st.mm_15m,st.mm_1h,st.mm_4h,st.mm_24h,st.mm_96h]){
+        const td=tr.insertCell();td.className="num";td.textContent=formatNum(val);
+      }
+      const clsTd=tr.insertCell();
+      const tag=document.createElement("span");tag.className="tag "+(st.intensity?.code||"missing");tag.textContent=st.intensity?.label||"—";
+      clsTd.append(tag);
+    }
+  }else{
+    el("alertaRioStatus").textContent=ar?.error||"Aguardando primeira coleta do Alerta Rio.";
+  }
+
+  const measuredList=el("measuredList");measuredList.replaceChildren();
+  function item(list,text){const entry=document.createElement("li");entry.textContent=text;list.append(entry);return entry;}
+  if(measured?.entries?.length){
+    el("measuredStatus").textContent="Cemaden · publicação "+time.format(new Date(measured.published))+" ("+ageLabel(measured.published)+")";
+    for(const station of measured.entries)item(measuredList,station.name+" · "+(station.mm===null?"sem leitura":formatMM(station.mm)));
+  }else el("measuredStatus").textContent=measured?.error||"Aguardando primeira coleta.";
+
+  const bars=el("forecastBars");bars.replaceChildren();
+  if(model?.length){
+    const values=model.map(frame=>frame.points[state.selected]?.[0]??null);
+    const peak=Math.max(1,...values);
+    const total=values.reduce((sum,v)=>sum+(v??0),0), count=values.filter(v=>v!==null).length;
+    const isComplete=live?.silent?.forecast_complete;
+    el("forecastSummary").textContent=(isComplete?"Acumulado previsto de ":"Soma parcial de ")+formatMM(count?total:null)+" · "+count+"/"+values.length+" horas";
+    model.forEach((frame,index)=>{
+      const v=values[index], bar=document.createElement("span");bars.append(bar);
+      bar.style.setProperty("--bar",Math.max(8,(v??0)/peak*100)+"%");
+      bar.classList.toggle("no-data",v===null);bar.title=time.format(new Date(frame.end))+" · "+formatMM(v);
+    });
+    const cmp=live?.models_compare;
+    if(cmp && !cmp.error && cmp.hourly){
+      const gfs=cmp.hourly.precipitation_gfs_seamless||[], icon=cmp.hourly.precipitation_icon_seamless||[];
+      const sum24=arr=>arr.slice(0,24).reduce((s,v)=>s+(typeof v==="number"?v:0),0);
+      const m15=cmp.minutely_15?.precipitation_icon_seamless||cmp.minutely_15?.precipitation_gfs_seamless||[];
+      const next3h=m15.slice(0,12).reduce((s,v)=>s+(typeof v==="number"?v:0),0);
+      el("modelCompareNote").textContent=`Manguinhos (24 h): GFS ${formatMM(sum24(gfs))} · ICON ${formatMM(sum24(icon))} · Próx. 3 h (15m interpolado): ${formatMM(next3h)} (modelo global, não radar).`;
+    }
+  }
+
+  const tideList=el("liveTides");tideList.replaceChildren();
+  renderTideCurve(ts,live?.tides);
+  if(live?.silent){
+    const curText=curTide?`Altura estimada agora: ${curTide.height_m.toLocaleString("pt-BR",{minimumFractionDigits:2})} m (${curTide.phase}, próximo extremo em ${curTide.minutes_to_next} min). `:"";
+    el("silentStatus").textContent=curText+"Pré-aviso de modelo: "+live.silent.status+" ("+(state.silentCount||0)+" no SQLite).";
+    for(const tide of live.tides||[]){
+      const highlight=live.silent.matches.some(match=>match.tide.time===tide.time);
+      item(tideList,(highlight?"Coincidência · ":"")+tide.kind+" · "+time.format(new Date(tide.time))+" · "+tide.height.toLocaleString("pt-BR",{minimumFractionDigits:2})+" m");
+    }
+    if(live.tide_source){
+      const link=document.createElement("a");link.href=live.tide_source;link.target="_blank";link.rel="noopener";
+      link.textContent="Fonte da maré astronômica de Ilha Fiscal";item(tideList,"").append(link);
+    }
+  }
+
+  const study=el("study");
+  if(state.study && !study.children.length){
+    el("studyStatus").textContent="Previsões arquivadas com antecedência fixa de 24 h por hora válida. As ocorrências são conhecidas e a hora de início é incerta.";
+    for(const item of state.study.cases){
+      const row=study.insertRow(), name=row.insertCell(), link=document.createElement("a");
+      link.href=item.source;link.target="_blank";link.rel="noopener";link.textContent=item.label;
+      name.append(link,document.createTextNode(item.evidence));
+      if(item.measured)name.append(document.createElement("br"),document.createTextNode(item.measured));
+      row.insertCell().textContent=item.coverage?((item.model==="jma_seamless"?"JMA":"GFS")+" · "+item.rain.length+" h com gatilho · máximos 1h/3h "+item.maxima.map(formatMM).join(" / ")):"Sem previsão arquivada";
+      row.insertCell().textContent=!item.coverage?"Não avaliado":!item.tide_complete?"Maré indisponível":item.matches.length+" preamar(es) coincidente(s)";
+    }
+  }
+}
+function renderReferences(refs){
+  if(!refs)return;
+  const bm=refs.basin_metrics;
+  if(bm){
+    const box=el("basinMetrics");box.replaceChildren();
+    for(const [k,v] of [
+      ["Área de drenagem",bm.drainage_area_km2+" km²"],
+      ["Perímetro",bm.perimeter_km+" km"],
+      ["Compacidade (Kc)",bm.compactness_index_kc],
+      ["Índice de forma (Kf)",bm.form_factor_kf],
+      ["Encurtamento fluvial (1908–2012)",bm.channel_shortening_km+" km"],
+    ]){
+      const span=document.createElement("span");
+      span.append(document.createTextNode(k+": "),Object.assign(document.createElement("b"),{textContent:String(v)}));
+      box.append(span);
+    }
+  }
+  const grid=el("refGrid");grid.replaceChildren();
+  for(const sec of refs.sections||[]){
+    const div=document.createElement("div");div.className="ref-group";
+    const h3=document.createElement("h3");h3.textContent=sec.category;div.append(h3);
+    const ul=document.createElement("ul");
+    for(const item of sec.items){
+      const li=document.createElement("li");
+      const a=document.createElement("a");a.href=item.url;a.target="_blank";a.rel="noopener";a.textContent=item.title;
+      const meta=document.createTextNode(` — ${item.authors}${item.year?" ("+item.year+")":""} · ${item.venue}. ${item.summary}`);
+      li.append(a,meta);ul.append(li);
+    }
+    div.append(ul);grid.append(div);
+  }
+}
+async function json(url){
+  const response=await fetch(url);
+  if(!response.ok)throw new Error(String(response.status));
+  return response.json();
+}
+async function refresh(){
+  try{
+    const data=await json("/api/estado");
+    state.live=data.live;state.error=data.error;state.silentCount=data.silent_count;state.intervalSeconds=data.interval_seconds;
+    if(!state.modeLocked && data.default_mode){
+      state.mode=data.default_mode;
+      state.modeLocked=true;
+    }
+    if(!state.points.length){
+      state.points=data.points;
+      for(const [id,name,branch] of data.points)el("points").append(new Option(name+" · "+branch,id));
+      el("corLink").href=data.cor;el("hydroLink").href=data.hydro;
+    }
+    update();
+  }catch{el("status").textContent="Painel sem conexão com o coletor local";}
+}
+function renderHeadwatersList(){
+  const list=el("headwatersList"), summary=el("headwatersSummary");
+  if(!list||!summary)return;
+  summary.textContent=`Nascentes e origens dos ${state.headwaters.length} rios e canais da bacia`;
+  list.replaceChildren();
+  const sorted=[...state.headwaters].sort((a,b)=>(a.nature==="natural"?0:1)-(b.nature==="natural"?0:1) || (a.label||a.river).localeCompare(b.label||b.river,"pt-BR"));
+  for(const head of sorted){
+    const btn=document.createElement("button");btn.type="button";
+    const title=document.createElement("strong");title.textContent=head.label||head.river;
+    const sub=document.createElement("span");sub.textContent=head.region+" · "+(head.kind||"limite cartografado");
+    btn.append(title,sub);
+    btn.onclick=()=>{
+      routeMode(false);view.bay=false;el("bay").setAttribute("aria-pressed","false");
+      state.selectedHeadwater=head;
+      const info=el("mapFeature");
+      info.textContent=(head.label||head.river)+" · "+head.region+" · "+(head.kind||"nascente cartografada")+(head.foz?" (foz: "+head.foz+")":"")+".";
+      info.hidden=false;
+      center(head.point[0],head.point[1],Math.max(14,view.z));
+    };
+    list.append(btn);
+  }
+}
+function prepareLines(geo){
+  state.headwaters=geo.headwaters||[];
+  state.headwaterByCode=Object.fromEntries(state.headwaters.filter(h=>h.cod_hidro).map(h=>[h.cod_hidro,h]));
+  state.lines=geo.features.flatMap(feature=>{
+    const name=(feature.properties.nom_hidro||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase();
+    const main=/FARIA|TIMBO|CUNHA|JACARE|FUNDAO/.test(name);
+    const paths=feature.geometry?.type==="MultiLineString"?feature.geometry.coordinates:
+      feature.geometry?.type==="LineString"?[feature.geometry.coordinates]:[];
+    return paths.flatMap((coords,index)=>coords.length<2?[]:[{coords,main,
+      cod:feature.properties.cod_hidro||"",
+      name:feature.properties.nom_hidro||"Curso sem nome na camada municipal",
+      covered:/^(S|SIM|TRUE|1)$/i.test(feature.properties.coberto||""),
+      direction:main?(feature.properties.flow?.[index]||0):0}]);
+  });
+  renderHeadwatersList();
+  invalidateStatic();
+}
+function preparePolygons(geo){
+  return geo.features.flatMap(feature=>{
+    const geometry=feature.geometry;
+    if(!geometry)return [];
+    const polygons=geometry.type==="Polygon"?[geometry.coordinates]:geometry.coordinates;
+    const rings=polygons.map(poly=>poly[0]).filter(Boolean).sort((a,b)=>b.length-a.length);
+    const center=rings[0]?.reduce(([x,y],[lon,lat])=>[x+lon/rings[0].length,y+lat/rings[0].length],[0,0]);
+    return [{polygons,center,name:feature.properties.nome}];
+  });
+}
+new ResizeObserver(()=>{
+  const rect=canvas.getBoundingClientRect(), ratio=devicePixelRatio||1;
+  canvas.width=rect.width*ratio;canvas.height=rect.height*ratio;
+  ctx.setTransform(ratio,0,0,ratio,0,0);
+  view.width=rect.width;view.height=rect.height;
+  invalidateStatic();
+  if(!view.x)fit(false);else redraw();
+}).observe(canvas);
+el("extent").onclick=()=>fit(!view.full);
+el("route").onclick=()=>{if(view.route)fit(false);else if(state.waterRoute)fitRoute();};
+el("bay").onclick=()=>{
+  if(view.bay){fit(false);return;}
+  routeMode(false);view.bay=true;view.full=false;el("bay").setAttribute("aria-pressed","true");
+  el("ibge").hidden=false;
+  el("extent").textContent="Ver toda a bacia";
+  center(-43.145,-22.815,11);
+};
+el("districts").onclick=()=>{
+  state.showDistricts=!state.showDistricts;
+  el("districts").setAttribute("aria-pressed",String(state.showDistricts));invalidateStatic();redraw();
+};
+el("zoomIn").onclick=()=>zoom(1);el("zoomOut").onclick=()=>zoom(-1);
+el("points").onchange=event=>{state.selected=event.target.value;update();};
+el("motion").setAttribute("aria-pressed",String(state.animate));
+el("motion").onclick=()=>{state.animate=!state.animate;el("motion").setAttribute("aria-pressed",String(state.animate));redraw();};
+reduce.addEventListener("change",event=>{if(event.matches){state.animate=false;el("motion").setAttribute("aria-pressed","false");redraw();}});
+el("streets").onclick=()=>{state.streets=!state.streets;el("streets").setAttribute("aria-pressed",String(state.streets));el("osm").hidden=!state.streets;redraw();};
+el("notifyBtn").onclick=async()=>{
+  if(!("Notification" in window))return;
+  if(!state.notifyEnabled){
+    const perm=Notification.permission==="granted"?"granted":await Notification.requestPermission();
+    state.notifyEnabled=perm==="granted";
+  }else{
+    state.notifyEnabled=false;
+  }
+  el("notifyBtn").setAttribute("aria-pressed",String(state.notifyEnabled));
+};
+let start;
+canvas.onpointerdown=e=>{start=[e.offsetX,e.offsetY,view.x,view.y];canvas.setPointerCapture(e.pointerId);};
+canvas.onpointermove=e=>{if(start){view.x=start[2]+start[0]-e.offsetX;view.y=start[3]+start[1]-e.offsetY;invalidateStatic();redraw();}};
+canvas.onpointerup=e=>{
+  if(start && Math.hypot(e.offsetX-start[0],e.offsetY-start[1])<5){
+    const info=el("mapFeature"), px=e.offsetX, py=e.offsetY;
+    const foundSt=state.stationHit?.slice().reverse().find(([x,y])=>Math.hypot(px-x,py-y)<13);
+    if(foundSt){
+      info.hidden=true;state.selectedStation=foundSt[2];renderStationInspector();draw(performance.now());
+    }else{
+      const found=state.hit?.slice().reverse().find(([x,y])=>Math.hypot(px-x,py-y)<15);
+      if(found){info.hidden=true;state.selected=found[2];update();}
+      else {
+        const head=!view.bay&&state.headwaters.find(({point})=>{
+          const [x,y]=screen(point);return Math.hypot(px-x,py-y)<12;
+        });
+        if(head){
+          state.selectedHeadwater=head;
+          info.textContent=(head.label||head.river)+" · "+head.region+" · "+(head.kind||"nascente cartografada")+(head.foz?" (foz: "+head.foz+")":"")+".";
+          info.hidden=false;redraw();
+        }else{
+          let best=9, river=null;
+          for(const {line,points} of state.riverHit||[]){
+            for(let i=1;i<points.length;i++){
+              const [x,y]=points[i-1], [nx,ny]=points[i];
+              const dx=nx-x,dy=ny-y,length=dx*dx+dy*dy;
+              const t=length?Math.max(0,Math.min(1,((px-x)*dx+(py-y)*dy)/length)):0;
+              const distance=Math.hypot(px-x-t*dx,py-y-t*dy);
+              if(distance<best){best=distance;river=line;}
+            }
+          }
+          info.hidden=!river;
+          if(river){
+            const origin=state.headwaterByCode[river.cod];
+            state.selectedHeadwater=origin||null;
+            info.textContent=(origin?.label||river.name)+(river.covered?" · trecho coberto":"")+(origin?" · origem/nascente: "+origin.region+" ("+origin.kind+")":"");
+            redraw();
+          }
+        }
+      }
+    }
+  }
+  start=null;
+};
+canvas.onpointercancel=()=>{start=null;};
+let timer;
+function stop(){clearInterval(timer);timer=null;el("play").textContent="Reproduzir";el("evidencePlay").textContent="Reproduzir";}
+el("live").onclick=()=>{stop();state.mode="live";state.modeLocked=true;update();refresh();};
+el("history").onclick=()=>{state.mode="history";state.modeLocked=true;update();};
+el("hour").oninput=e=>{stop();state.hour=Number(e.target.value);update();};
+el("play").onclick=()=>{
+  if(timer){stop();return;}
+  if(state.hour===24){state.hour=0;update();}
+  el("play").textContent="Pausar";
+  timer=setInterval(()=>{state.hour++;update();if(state.hour===24)stop();},650);
+};
+function animate(now){if(state.animate && !document.hidden)draw(now);requestAnimationFrame(animate);}
+requestAnimationFrame(animate);
+bindEvidenceControls();
+Promise.allSettled([json("/api/mapa").then(prepareLines),
+  json("/api/bairros").then(data=>{state.districts=preparePolygons(data);invalidateStatic();}),
+  json("/api/guanabara").then(data=>{state.guanabara=preparePolygons(data);invalidateStatic();}),
+  json("/api/percurso").then(data=>{
+    state.waterRoute=data;el("routeHeads").href=data.headwater_source;
+    el("routeTide").href=data.tidal_source;
+  }),
+  json("/api/replay").then(data=>{state.replay=data;}),
+  json("/api/replays-2026").then(data=>{
+    state.evidence=data;state.caseId=data.events[0].id;
+    el("replayCase").value=state.caseId;loadEvidence(data.events[0]);
+  }),
+  json("/api/avaliacao").then(data=>{state.study=data;}),
+  json("/api/referencias").then(renderReferences),
+  refresh()]).then(()=>{
+    if(state.waterRoute)fitRoute();else el("route").disabled=true;
+    update();
+  });
+if("EventSource" in window){
+  const stream=new EventSource("/api/stream");
+  stream.addEventListener("update",()=>refresh());
+}
+setInterval(refresh,60000);
+</script>
+</body>
+</html>

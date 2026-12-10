@@ -1,0 +1,65 @@
+{
+  "tide_source": "https://de.scribd.com/document/986964641/Tabua-das-Mares-2026",
+  "tide_index": "https://www.marinha.mil.br/chm/tabuas-de-mare-6",
+  "comparison": "Relato de morador: o Faria–Timbó transbordou nos dois episódios, e a enchente de fevereiro foi maior. A comparação não tem cotas locais do rio.",
+  "events": [
+    {
+      "id": "2026-02-09",
+      "label": "09 fev 2026 · Manguinhos",
+      "from": "2026-02-09T00:00:00-03:00",
+      "through": "2026-02-10T01:00:00-03:00",
+      "focus": "2026-02-09T20:10:00-03:00",
+      "point": [-43.25355, -22.87201],
+      "map_label": "Leopoldo Bulhões · alagamento",
+      "summary": "O COR listou alagamento na Rua Leopoldo Bulhões, altura da Linha Amarela. Uma reportagem publicada às 20h10 já descrevia transbordamento e ruas inundadas. A hora de início do transbordamento é desconhecida.",
+      "local_source": "https://vozdascomunidades.com.br/favelas/chuva-forte-castiga-favelas-e-rio-entra-em-estagio-3-acari-mare-e-manguinhos-sofrem-com-transbordamento-de-rios/",
+      "known_by": "2026-02-09T20:10:00-03:00",
+      "comparison": "Às 20h10 a enchente já estava documentada, 39 min após a preamar prevista das 19h31. Esse intervalo compara dois registros, sem medir o tempo de resposta do rio à chuva.",
+      "rain": {
+        "from": "2026-02-09T13:00:00-03:00",
+        "through": "2026-02-10T01:00:00-03:00",
+        "stations": [["Piedade", 96.4], ["Grande Méier", 86.0]],
+        "source": "https://cor.rio/chuva-no-rio-equipes-da-prefeitura-atuam-em-31-ocorrencias-desde-segunda-9-2-92-ja-foram-finalizadas/",
+        "antecedent": "De 6 fev às 18h a 10 fev à 1h, o COR também registrou 137,2 mm em Piedade e 181,8 mm no Grande Méier. Essa janela inclui a chuva do dia da enchente."
+      },
+      "tides": [
+        ["2026-02-09T02:46:00-03:00", 0.68, "Baixa-mar prevista"],
+        ["2026-02-09T06:55:00-03:00", 0.95, "Preamar prevista"],
+        ["2026-02-09T11:17:00-03:00", 0.54, "Baixa-mar prevista"],
+        ["2026-02-09T14:53:00-03:00", 0.60, "Ponto da tábua"],
+        ["2026-02-09T19:31:00-03:00", 0.97, "Preamar prevista"],
+        ["2026-02-09T23:12:00-03:00", 0.72, "Baixa-mar prevista"]
+      ],
+      "marks": [
+        ["2026-02-09T19:24:00-03:00", "COR · Estágio 3 na cidade", "https://cor.rio/municipio-do-rio-entrou-em-estagio-3-as-19h24-desta-segunda-feira-09-02-2026/"],
+        ["2026-02-09T20:10:00-03:00", "Enchente já documentada em Manguinhos", "https://vozdascomunidades.com.br/favelas/chuva-forte-castiga-favelas-e-rio-entra-em-estagio-3-acari-mare-e-manguinhos-sofrem-com-transbordamento-de-rios/"]
+      ]
+    },
+    {
+      "id": "2026-11-07",
+      "label": "07 nov 2026 · Faria–Timbó",
+      "from": "2026-11-07T00:00:00-03:00",
+      "through": "2026-11-08T00:00:00-03:00",
+      "focus": "2026-11-07T16:00:00-03:00",
+      "point": [-43.248, -22.875],
+      "map_label": "Manguinhos · relato local",
+      "summary": "Relato de morador de que o Faria–Timbó transbordou depois da chuva. Horário e ponto exatos não confirmados. O marcador identifica a região de Manguinhos.",
+      "comparison": "A chuva medida das 15h às 16h ocorreu durante a vazante prevista em Ilha Fiscal, entre a preamar de 13h14 e a baixa-mar de 19h59. Sem a hora do transbordamento, a fase da maré nesse instante fica indeterminada.",
+      "rain": {
+        "from": "2026-11-07T15:00:00-03:00",
+        "through": "2026-11-07T16:00:00-03:00",
+        "stations": [["Piedade", 28.4], ["Grande Méier", 34.2]],
+        "source": "https://odia.ig.com.br/rio-de-janeiro/2026/11/amp/7320254-temporal-atinge-o-rio.html"
+      },
+      "tides": [
+        ["2026-11-07T00:53:00-03:00", 1.23, "Preamar prevista"],
+        ["2026-11-07T07:59:00-03:00", 0.19, "Baixa-mar prevista"],
+        ["2026-11-07T13:14:00-03:00", 1.15, "Preamar prevista"],
+        ["2026-11-07T19:59:00-03:00", 0.20, "Baixa-mar prevista"]
+      ],
+      "marks": [
+        ["2026-11-07T15:20:00-03:00", "COR · Estágio 2 na cidade", "https://cor.rio/municipio-do-rio-de-janeiro-entrou-em-estagio-2-as-15h20-deste-sabado-dia-7-de-novembro-de-2026/"]
+      ]
+    }
+  ]
+}
