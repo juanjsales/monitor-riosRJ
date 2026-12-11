@@ -11,6 +11,8 @@ from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 import webbrowser
+from xml.etree import ElementTree
+from avaliacao_medida import evaluate_measured
 from previos import HOUR, HORIZON, evaluate, evaluate_realtime, forecast_frames, series
 from cartografia import orient_map
 from mares import TIDES_PATH, tide_state, tide_window
@@ -43,6 +45,54 @@ POINTS = [
 COR = "https://cor.rio/municipio-do-rio-entrou-no-estagio-3-as-18h35-deste-domingo-04-02-2024/"
 HYDRO = "https://pgeo3.rio.rj.gov.br/arcgis/rest/services/Meio_Ambiente/Hidrografia/MapServer/0"
 BAIRROS = "https://pgeo3.rio.rj.gov.br/arcgis/rest/services/Censo/Limites_administrativos_Censo_2022/MapServer/2"
+CPTEC_FORECAST = "https://servicos.cptec.inpe.br/XML/cidade/7dias/241/previsao.xml"
+CPTEC_CONDITIONS = {
+    "ec": "Encoberto com chuvas isoladas", "ci": "Chuvas isoladas", "c": "Chuva",
+    "in": "Tempo instável", "pp": "Possibilidade de pancadas",
+    "cm": "Chuva pela manhã", "cn": "Chuva à noite", "ct": "Chuva à tarde",
+    "pt": "Pancadas à tarde", "pm": "Pancadas pela manhã", "pnt": "Pancadas à noite",
+    "np": "Nublado com pancadas", "pc": "Pancadas de chuva", "pn": "Parcialmente nublado",
+    "cv": "Chuvisco", "ch": "Chuvoso", "t": "Tempestade", "ps": "Predomínio de sol",
+    "e": "Encoberto", "n": "Nublado", "cl": "Céu claro", "nv": "Nevoeiro",
+    "g": "Geada", "ne": "Neve", "psc": "Possibilidade de chuva",
+    "pcm": "Possibilidade de chuva pela manhã", "pct": "Possibilidade de chuva à tarde",
+    "pcn": "Possibilidade de chuva à noite", "npt": "Nublado com pancadas à tarde",
+    "npn": "Nublado com pancadas à noite", "npm": "Nublado com pancadas pela manhã",
+    "ncn": "Nublado com possível chuva à noite", "nct": "Nublado com possível chuva à tarde",
+    "ncm": "Nublado com possível chuva pela manhã", "npp": "Nublado com possibilidade de chuva",
+    "vn": "Variação de nebulosidade", "ppn": "Possíveis pancadas à noite",
+    "ppt": "Possíveis pancadas à tarde", "ppm": "Possíveis pancadas pela manhã",
+}
+
+
+def cptec_condition(xml, today, day):
+    city = ElementTree.fromstring(xml)
+    if city.tag != "cidade" or city.findtext("nome") != "Rio de Janeiro" or city.findtext("uf") != "RJ":
+        return None
+    updated = city.findtext("atualizacao", "")
+    if updated not in (today.isoformat(), (today - timedelta(days=1)).isoformat()):
+        return None
+    for forecast in city.findall("previsao"):
+        if forecast.findtext("dia") == day.isoformat():
+            return CPTEC_CONDITIONS.get(forecast.findtext("tempo", "").strip().lower())
+    return None
+
+
+def fetch_cptec_condition(today, day):
+    try:
+        request = Request(CPTEC_FORECAST, headers={"User-Agent": "MonitorFariaTimbo/1.0"})
+        with urlopen(request, timeout=6) as response:
+            return cptec_condition(response.read(64 * 1024), today, day)
+    except (OSError, ValueError, ElementTree.ParseError):
+        return None
+
+
+def daily_forecast_comparison(day_start, samples, condition):
+    totals = {}
+    for point, readings in zip(POINTS, samples, strict=True):
+        hours = [readings.get(day_start + hour * HOUR) for hour in range(1, 25)]
+        totals[point[0]] = round(sum(hours), 2) if None not in hours else None
+    return {"day": day_start.date().isoformat(), "cptec_condition": condition, "gfs_mm": totals}
 
 
 def get_json(url, params):
@@ -195,31 +245,45 @@ def database():
     return sqlite3.connect(DATABASE, timeout=10)
 
 
-def collect():
+def collect(*, compare_rain_sources=False):
     from alerta_rio import fetch_alerta_rio
     from bacias_vizinhas import evaluate_neighbor_basins, fetch_inea_optional
     from cor_status import fetch_cor_stage
     from hidrologia import evaluate_hydrology
-    from medicoes import fetch_observed
+    from medicoes import fetch_hourly, fetch_observed
     from vento import analyze_station_propagation, fetch_wind
 
     init_db()
     captured = datetime.now(UTC)
     end = captured.replace(minute=0, second=0, microsecond=0)
-    with ThreadPoolExecutor(max_workers=7) as pool:
+    rio_today = captured.astimezone(RIO_CASE).date()
+    tomorrow = rio_today + timedelta(days=1)
+    day_start = datetime.combine(tomorrow, datetime.min.time(), tzinfo=RIO_CASE)
+    with ThreadPoolExecutor(max_workers=8) as pool:
         observed_fut = pool.submit(fetch_observed, captured)
         alerta_fut = pool.submit(fetch_alerta_rio, captured)
         cor_fut = pool.submit(fetch_cor_stage)
         short_fut = pool.submit(short_models)
         wind_fut = pool.submit(fetch_wind, captured)
         inea_fut = pool.submit(fetch_inea_optional)
-        samples = [point_samples(item) for item in precipitation(historical=False)]
-        measured = observed_fut.result()
+        forecast_fut = pool.submit(precipitation, False)
+        cptec_fut = pool.submit(fetch_cptec_condition, rio_today, tomorrow)
         alerta_rio = alerta_fut.result()
+        has_recent_rain = alerta_rio.get("fresh") and any(
+            station.get("mm_15m") is not None or station.get("mm_1h") is not None
+            for station in alerta_rio.get("stations", [])
+        )
+        cemaden_hourly_fut = None
+        if compare_rain_sources or not has_recent_rain:
+            cemaden_hourly_fut = pool.submit(fetch_hourly, captured, completed_only=has_recent_rain)
+        samples = [point_samples(item) for item in forecast_fut.result()]
+        measured = observed_fut.result()
+        cemaden_hourly = cemaden_hourly_fut.result() if cemaden_hourly_fut else []
         cor_stage = cor_fut.result()
         short_cmp = short_fut.result()
         wind = wind_fut.result()
         inea_data = inea_fut.result()
+        comparison = daily_forecast_comparison(day_start, samples, cptec_fut.result())
 
     complete_hours = end + HOUR
     if captured != end:
@@ -247,7 +311,8 @@ def collect():
             for point, item in zip(POINTS, samples, strict=True)
         },
         "forecast": frames, "models_compare": short_cmp,
-        "measured": measured, "alerta_rio": alerta_rio, "cor_stage": cor_stage,
+        "daily_forecast_comparison": comparison,
+        "measured": measured, "cemaden_hourly": cemaden_hourly, "alerta_rio": alerta_rio, "cor_stage": cor_stage,
         "wind": wind, "propagation": propagation, "neighbors": neighbors, "hydrology": hydrology,
         "tides": tides, "tide_state": tide_now,
         "tide_source": tide_source, "silent": silent, "realtime": realtime,
@@ -264,6 +329,11 @@ def collect():
              None, None, None, None, entry["mm"], None)
             for entry in measured.get("entries", [])
         ])
+    station_rows.extend(
+        ("cemaden_horario", entry["code"], entry["end"], payload["captured"],
+         None, None, entry["mm_1h"], None, None, None)
+        for entry in cemaden_hourly if datetime.fromisoformat(entry["end"]) < end
+    )
 
     with closing(database()) as connection, connection:
         connection.execute("INSERT INTO coletas VALUES (?, ?)", (payload["captured"], json.dumps(payload)))
@@ -382,6 +452,11 @@ class Dashboard(BaseHTTPRequestHandler):
                 "interval_seconds": interval,
             }, ensure_ascii=False).encode(), "application/json")
             return
+        if route == "/api/avaliacao-medida":
+            with closing(database()) as connection:
+                result = evaluate_measured(connection, ROOT)
+            self.reply(json.dumps(result, ensure_ascii=False).encode(), "application/json")
+            return
         artifact = {"/api/mapa": MAP, "/api/bairros": DISTRICTS,
                     "/api/replays-2026": ROOT / "replays-2026.json",
                     "/api/percurso": ROOT / "percurso.json",
@@ -421,10 +496,15 @@ def main():
         server.condition = threading.Condition()
 
         def worker():
+            next_comparison = datetime.min.replace(tzinfo=UTC)
             while not server.stopped.is_set():
                 wait_seconds = NORMAL_INTERVAL
                 try:
-                    payload = collect()
+                    now = datetime.now(UTC)
+                    compare_rain_sources = now >= next_comparison
+                    payload = collect(compare_rain_sources=compare_rain_sources)
+                    if compare_rain_sources:
+                        next_comparison = now + timedelta(minutes=10)
                     raining = payload.get("realtime", {}).get("raining_now")
                     cor_id = (payload.get("cor_stage") or {}).get("id") or 1
                     wait_seconds = ALERT_INTERVAL if (raining or cor_id >= 2) else NORMAL_INTERVAL

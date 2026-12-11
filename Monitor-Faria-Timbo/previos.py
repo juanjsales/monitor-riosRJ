@@ -330,6 +330,6 @@ def evaluate_realtime(
         },
         "limitation": (
             "Sem sensor fluviométrico público em tempo real no leito do Faria–Timbó; "
-            "a certeza combina chuva local (Alerta Rio/Cemaden), deslocamento/vento, maré de Ilha Fiscal, COR e contexto regional das bacias vizinhas."
+            "os sinais convergentes combinam chuva local, deslocamento/vento, maré de Ilha Fiscal, COR e contexto regional das bacias vizinhas."
         ),
     }

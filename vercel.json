@@ -1,13 +1,14 @@
 {
+  "framework": null,
+  "outputDirectory": "public",
+  "buildCommand": "mkdir -p public && cp Monitor-Faria-Timbo/painel.html public/index.html && cp Monitor-Faria-Timbo/replay-evidencias.js public/",
   "rewrites": [
-    { "source": "/", "destination": "/Monitor-Faria-Timbo/painel.html" },
-    { "source": "/replay-evidencias.js", "destination": "/Monitor-Faria-Timbo/replay-evidencias.js" },
     { "source": "/api/:path*", "destination": "/api" }
   ],
   "functions": {
     "api/index.py": {
-      "maxDuration": 60,
-      "includeFiles": "Monitor-Faria-Timbo/**"
+      "maxDuration": 15,
+      "includeFiles": "Monitor-Faria-Timbo/*.json"
     }
   }
 }

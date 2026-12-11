@@ -1,15 +1,12 @@
-import json
-import os
-import sys
-import time
+"""Read-only Vercel API. The scheduled collector publishes the data on GitHub."""
 from pathlib import Path
-from urllib.parse import urlsplit
+import time
+from urllib.error import URLError
+from urllib.request import urlopen
 
-
-ROOT = Path(__file__).resolve().parents[1]
-PROJECT = ROOT / "Monitor-Faria-Timbo"
-sys.path.insert(0, str(PROJECT))
-
+PROJECT = Path(__file__).resolve().parents[1] / "Monitor-Faria-Timbo"
+PUBLISHED = "https://raw.githubusercontent.com/juanjsales/monitor-riosRJ/dados-monitor"
+LIVE = {"/api/estado": "estado.json", "/api/avaliacao-medida": "avaliacao-medida.json"}
 ARTIFACTS = {
     "/api/mapa": "hidrografia.json",
     "/api/bairros": "bairros.json",
@@ -21,76 +18,25 @@ ARTIFACTS = {
     "/api/referencias": "referencias.json",
 }
 
-_live_cache = {"captured": 0.0, "payload": None}
-
-
-def collect_live():
-    import monitor
-
-    now = time.time()
-    if _live_cache["payload"] is not None and now - _live_cache["captured"] < 240:
-        return _live_cache["payload"]
-    payload = monitor.collect()
-    payload = monitor._enrich_live_payload(payload)
-    _live_cache.update(captured=now, payload=payload)
-    return payload
-
 
 def app(environ, start_response):
-    path = urlsplit(environ.get("PATH_INFO", "/")).path
-
-    if path == "/api/stream":
-        body = b"event: ready\ndata: 0\n\n"
-        headers = [
-            ("Content-Type", "text/event-stream; charset=utf-8"),
-            ("Cache-Control", "no-store"),
-            ("Content-Length", str(len(body))),
-        ]
-        start_response("200 OK", headers)
-        return [body]
-
-    if path in ARTIFACTS:
-        source = PROJECT / ARTIFACTS[path]
-        if not source.is_file():
-            start_response("404 Not Found", [("Content-Type", "text/plain; charset=utf-8")])
-            return [b"Not found"]
-        body = source.read_bytes()
-        start_response("200 OK", [
-            ("Content-Type", "application/json"),
-            ("Cache-Control", "public, max-age=300"),
-            ("Content-Length", str(len(body))),
-        ])
-        return [body]
-
-    if path == "/api/estado":
+    path = environ.get("PATH_INFO", "/")
+    status = "200 OK"
+    cache = "public, max-age=300"
+    if path in LIVE:
+        cache = "public, max-age=0, s-maxage=45"
         try:
-            live = collect_live()
-            error = None
-        except Exception as exc:
-            live = None
-            error = str(exc)
-
-        import monitor
-        body = json.dumps({
-            "points": monitor.POINTS,
-            "live": live,
-            "error": error,
-            "cor": monitor.COR,
-            "hydro": monitor.HYDRO,
-            "silent_count": 0,
-            "default_mode": "live",
-            "interval_seconds": 300,
-        }, ensure_ascii=False).encode("utf-8")
-        start_response("200 OK", [
-            ("Content-Type", "application/json"),
-            ("Cache-Control", "no-store"),
-            ("Content-Length", str(len(body))),
-        ])
-        return [body]
-
-    body = b"Not found"
-    start_response("404 Not Found", [
-        ("Content-Type", "text/plain; charset=utf-8"),
+            with urlopen(f"{PUBLISHED}/{LIVE[path]}?minute={int(time.time()) // 60}", timeout=6) as upstream:
+                body = upstream.read()
+        except (URLError, OSError):
+            status, cache, body = "503 Service Unavailable", "no-store", b'{"error":"Coleta indisponivel"}'
+    elif path in ARTIFACTS:
+        body = (PROJECT / ARTIFACTS[path]).read_bytes()
+    else:
+        status, cache, body = "404 Not Found", "no-store", b'{"error":"Rota inexistente"}'
+    start_response(status, [
+        ("Content-Type", "application/json; charset=utf-8"),
+        ("Cache-Control", cache),
         ("Content-Length", str(len(body))),
     ])
     return [body]

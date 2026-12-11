@@ -1,0 +1,36 @@
+name: Coletar chuva e publicar dados
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '2-59/5 * * * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: coleta-faria-timbo
+  cancel-in-progress: false
+
+jobs:
+  coletar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: dados-monitor
+          path: dados-publicados
+      - name: Atualizar previsão, medições e histórico
+        run: python3 Monitor-Faria-Timbo/publicar_dados.py dados-publicados
+      - name: Publicar os três arquivos em uma única atualização
+        working-directory: dados-publicados
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add estado.json avaliacao-medida.json historico.db.gz
+          anterior=$(git rev-parse HEAD)
+          # A base já contém o histórico. Evita duplicá-la em milhares de commits.
+          novo=$(git commit-tree "$(git write-tree)" -m "Atualizar dados do monitor")
+          git push --force-with-lease="refs/heads/dados-monitor:$anterior" origin "$novo:refs/heads/dados-monitor"

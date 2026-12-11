@@ -17,7 +17,28 @@
     "place": "Av. Brasil, altura da Fiocruz",
     "evidence": "Bolsão d’água registrado pelo COR e documentado com fotos. Hora de início não publicada.",
     "measured": "Referência regional do Alerta Rio: Ilha do Governador, 28,4 mm em 30 min.",
-    "source": "https://odia.ig.com.br/rio-de-janeiro/2024/01/6785145-temporal-causa-pontos-de-alagamento-e-complica-volta-para-casa.html"
+    "source": "https://odia.ig.com.br/rio-de-janeiro/2024/01/6785145-temporal-causa-pontos-de-alagamento-e-complica-volta-para-casa.html",
+    "rain_source": "https://cor.rio/municipio-do-rio-retornou-ao-estagio-2-as-21h05-desta-quarta-feira-31-de-janeiro-de-2024/",
+    "readings": [
+      {
+        "station": "Grande Méier",
+        "mm": 29.6,
+        "minutes": 15,
+        "search": [
+          "2024-01-31T17:00:00-03:00",
+          "2024-01-31T20:00:00-03:00"
+        ]
+      },
+      {
+        "station": "Grande Méier",
+        "mm": 54.6,
+        "minutes": 60,
+        "search": [
+          "2024-01-31T17:00:00-03:00",
+          "2024-01-31T20:00:00-03:00"
+        ]
+      }
+    ]
   },
   {
     "id": "2024-02-04",
@@ -38,5 +59,160 @@
     "evidence": "Relato local de enchente, com alagamento em Leopoldo Bulhões registrado pelo COR. Hora exata do início na comunidade não publicada.",
     "measured": "Alerta Rio, 13h de 9/2 a 1h de 10/2: Piedade 96,4 mm e Grande Méier 86,0 mm.",
     "source": "https://cor.rio/chuva-no-rio-equipes-da-prefeitura-atuam-em-31-ocorrencias-desde-segunda-9-2-92-ja-foram-finalizadas/"
+  },
+  {
+    "id": "2023-03-30",
+    "label": "30 mar 2023 · Manguinhos",
+    "start": "2023-03-30T18:00:00-03:00",
+    "end": "2023-03-31T00:00:00-03:00",
+    "evidence": "O COR registrou acúmulo de água em vias na Avenida dos Democráticos e na Leopoldo Bulhões.",
+    "source": "https://cor.rio/municipio-do-rio-entrou-em-estagio-de-atencao-as-19h45-desta-quinta-feira-30-03-2023/",
+    "rain_source": "https://cor.rio/municipio-do-rio-registra-maior-volume-pluviometrico-do-periodo-chuvoso-em-apenas-uma-hora/",
+    "readings": [
+      {
+        "station": "Grande Méier",
+        "mm": 35.2,
+        "minutes": 15,
+        "end": "2023-03-30T19:45:00-03:00"
+      },
+      {
+        "station": "Piedade",
+        "mm": 25,
+        "minutes": 15,
+        "end": "2023-03-30T20:00:00-03:00"
+      },
+      {
+        "station": "Grande Méier",
+        "mm": 68.2,
+        "minutes": 60,
+        "end": "2023-03-30T20:15:00-03:00"
+      },
+      {
+        "station": "Piedade",
+        "mm": 61.4,
+        "minutes": 60,
+        "end": "2023-03-30T20:15:00-03:00"
+      }
+    ]
+  },
+  {
+    "id": "2024-12-16",
+    "label": "16–17 dez 2024 · Sem registro em Manguinhos",
+    "start": "2024-12-16T15:00:00-03:00",
+    "end": "2024-12-17T18:30:00-03:00",
+    "evidence": "Controle documental. O balanço registra chuva moderada em pelo menos duas estações e ocorrências hídricas em outros bairros. Sem total publicado para Piedade ou Grande Méier nesse boletim.",
+    "source": "https://cor.rio/municipio-do-rio-entrou-no-estagio-2-as-16h05-desta-segunda-feira-dia-16-de-dezembro-de-2024/",
+    "control": true
+  },
+  {
+    "id": "2025-10-19",
+    "label": "18–19 out 2025 · Canal do Cunha",
+    "start": "2025-10-18T18:00:00-03:00",
+    "end": "2025-10-19T21:00:00-03:00",
+    "evidence": "O COR registrou bolsão na Avenida Brasil junto ao Canal do Cunha, em Manguinhos. O maior acumulado regional de 24 h foi de 65 mm no Alto da Boa Vista.",
+    "source": "https://cor.rio/acompanhe-as-ocorrencias-relacionadas-a-chuva-deste-domingo-19-10-no-municipio-do-rio/"
+  },
+  {
+    "id": "2025-11-28",
+    "label": "28 nov 2025 · Estrada de Manguinhos",
+    "start": "2025-11-28T19:30:00-03:00",
+    "end": "2025-11-28T23:40:00-03:00",
+    "evidence": "Alagamento na Estrada de Manguinhos e bolsões em Piedade e Higienópolis. O acumulado de 3 h contextualiza o evento.",
+    "source": "https://cor.rio/municipio-do-rio-de-janeiro-entrou-em-estagio-2-as-20h32-desta-sexta-feira-28-11-2025/",
+    "readings": [
+      {
+        "station": "Grande Méier",
+        "mm": 42.2,
+        "minutes": 180,
+        "end": "2025-11-28T22:30:00-03:00"
+      },
+      {
+        "station": "Piedade",
+        "mm": 40.4,
+        "minutes": 180,
+        "end": "2025-11-28T22:30:00-03:00"
+      }
+    ]
+  },
+  {
+    "id": "2025-12-31",
+    "label": "30–31 dez 2025 · Engenho Novo e Benfica",
+    "start": "2025-12-30T21:00:00-03:00",
+    "end": "2025-12-31T07:00:00-03:00",
+    "evidence": "O COR listou bolsões na Marechal Rondon e na Avenida Brasil em Benfica. O boletim publicou o maior valor de 15 min sem informar seu horário exato.",
+    "source": "https://cor.rio/ocorrencias-relacionadas-a-chuva-na-cidade-do-rio-de-janeiro/",
+    "readings": [
+      {
+        "station": "Grande Méier",
+        "mm": 23.6,
+        "minutes": 15,
+        "search": [
+          "2025-12-30T21:00:00-03:00",
+          "2025-12-31T07:00:00-03:00"
+        ]
+      },
+      {
+        "station": "Grande Méier",
+        "mm": 40,
+        "minutes": 420,
+        "end": "2025-12-31T07:00:00-03:00"
+      }
+    ]
+  },
+  {
+    "id": "2026-01-25",
+    "label": "24–25 jan 2026 · Méier",
+    "start": "2026-01-24T18:00:00-03:00",
+    "end": "2026-01-25T19:45:00-03:00",
+    "evidence": "O balanço registra bolsão na Rua Vinte e Quatro de Maio, perto da Rua Cônego Tobias.",
+    "source": "https://cor.rio/acompanhe-as-ocorrencias-relacionadas-a-chuva-neste-sabado-e-domingo-24-1-e-25-01-na-cidade-do-rio-de-janeiro/",
+    "readings": [
+      {
+        "station": "Grande Méier",
+        "mm": 11.6,
+        "minutes": 15,
+        "end": "2026-01-25T18:00:00-03:00"
+      },
+      {
+        "station": "Piedade",
+        "mm": 7.8,
+        "minutes": 15,
+        "end": "2026-01-25T18:00:00-03:00"
+      }
+    ]
+  },
+  {
+    "id": "2026-02-23",
+    "label": "23 fev 2026 · Manguinhos e Méier",
+    "start": "2026-02-23T12:00:00-03:00",
+    "end": "2026-02-24T00:00:00-03:00",
+    "evidence": "O COR listou bolsões junto à refinaria de Manguinhos e em ruas do Méier, de Pilares e de Cavalcanti.",
+    "source": "https://cor.rio/chuva-no-rio-confira-o-balanco-das-ocorrencias-na-cidade-na-tarde-desta-segunda-feira-23-2/"
+  },
+  {
+    "id": "2026-09-10",
+    "label": "09–10 set 2026 · Sem registro em Manguinhos",
+    "start": "2026-09-09T19:20:00-03:00",
+    "end": "2026-09-10T19:15:00-03:00",
+    "evidence": "Controle documental. Houve bolsões em outros bairros e queda de árvore no Cachambi. O acumulado de 23 h 55 min do Grande Méier contextualiza a chuva local.",
+    "source": "https://cor.rio/rio-tem-chuva-forte-e-ventos-moderados-na-manha-desta-quinta-10-9-confira-o-balanco-de-ocorrencias/",
+    "control": true,
+    "readings": [
+      {
+        "station": "Grande Méier",
+        "mm": 20.4,
+        "minutes": 1435,
+        "end": "2026-09-10T19:15:00-03:00"
+      }
+    ]
+  },
+  {
+    "id": "2026-12-05",
+    "label": "05 dez 2026 · Sem registro em Manguinhos",
+    "start": "2026-12-05T12:00:00-03:00",
+    "end": "2026-12-06T00:00:00-03:00",
+    "evidence": "Controle documental. Em Manguinhos, o COR registrou queda de árvore junto à Fiocruz. Houve bolsão na Maré. O maior total regional publicado foi de 62,2 mm em 12 h em Anchieta.",
+    "source": "https://cor.rio/chuva-no-rio-confira-o-balanco-de-ocorrencias-deste-sabado-5-12/",
+    "control": true
   }
 ]

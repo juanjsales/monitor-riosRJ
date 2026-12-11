@@ -1,7 +1,9 @@
 """Testes automatizados offline para os módulos do Monitor Faria-Timbó."""
+from contextlib import closing
 from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
+import sqlite3
 import sys
 import unittest
 
@@ -9,12 +11,13 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from alerta_rio import BRT, classify_rain_1h, parse_landslide_html, parse_mc_json
+from avaliacao_medida import hourly_source_coverage
 from bacias_vizinhas import evaluate_neighbor_basins, parse_inea_feed
 from cartografia import orient_map
 from cor_status import parse_cor_stage
 from hidrologia import adjust_cn_amc, evaluate_hydrology, idw_basin_rain, scs_runoff, validate_historical_cases
 from mares import TIDES_PATH, interpolate_tide, tide_state, tide_window
-from medicoes import parse_observed
+from medicoes import parse_hourly, parse_observed
 from percurso import build_route
 from previos import evaluate, evaluate_realtime
 from vento import analyze_station_propagation, analyze_wind_snapshot, compass_label, parse_wind_response
@@ -63,6 +66,35 @@ class AlertaRioTests(unittest.TestCase):
 
 
 class CorAndCemadenTests(unittest.TestCase):
+    def test_hourly_reserve_uses_recent_station_reading_across_utc_midnight(self):
+        code = "330455732A"
+        now = datetime(2026, 12, 11, 1, 10, tzinfo=timezone.utc)
+        data = {"estacao": {"codEstacao": code}, "horarios": ["23h", "0h", "1h", "2h"],
+                "datas": ["10/12/2026", "11/12/2026"],
+                "acumulados": [[26, None, None, None], [None, 0, None, 25]]}
+        reading = parse_hourly(data, code, now)
+        self.assertEqual(reading["mm_1h"], 0)
+        self.assertEqual(reading["end"], "2026-12-11T00:00:00+00:00")
+        self.assertIsNone(parse_hourly(data, code, now + timedelta(minutes=6)))
+        self.assertIsNone(parse_hourly(data, "330455733A", now))
+        data["acumulados"][1][2] = 15
+        self.assertEqual(parse_hourly(data, code, now, completed_only=True)["mm_1h"], 0)
+
+    def test_source_coverage_counts_unique_hours_in_utc(self):
+        with closing(sqlite3.connect(":memory:")) as db:
+            db.execute("CREATE TABLE estacoes_medidas (source TEXT, reading_time TEXT, mm_1h REAL)")
+            db.executemany("INSERT INTO estacoes_medidas VALUES (?, ?, ?)", [
+                ("alerta_rio", "2026-12-10T21:25:00-03:00", 0),
+                ("alerta_rio", "2026-12-11T00:50:00+00:00", 2),
+                ("cemaden_horario", "2026-12-11T00:00:00+00:00", 0),
+                ("cemaden_horario", "2026-12-11T01:00:00+00:00", None),
+                ("cemaden", "2026-12-11T01:30:00+00:00", 7),
+            ])
+            coverage = hourly_source_coverage(db)
+        expected = {datetime(2026, 12, 11, tzinfo=timezone.utc)}
+        self.assertEqual(coverage["alerta_rio"], expected)
+        self.assertEqual(coverage["cemaden_horario"], expected)
+
     def test_parse_cor_stage(self):
         stage = parse_cor_stage('{"cor":"#228d46","estagio":"Estágio 2","id":2,"inicio":"2026-12-10T18:00:00Z"}')
         self.assertEqual(stage["id"], 2)

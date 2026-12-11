@@ -13,6 +13,7 @@ VARIABLE = "precipitation_previous_day1"
 def evaluate_cases():
     cases = json.loads((ROOT / "episodios.json").read_text(encoding="utf-8"))
     tide = json.loads((ROOT / "mares.json").read_text(encoding="utf-8"))
+    cases = [case for case in cases if case.get("model") and not case.get("control")]
     for case in cases:
         start, end = map(datetime.fromisoformat, (case["start"], case["end"]))
         model = case.setdefault("model", "gfs_seamless")

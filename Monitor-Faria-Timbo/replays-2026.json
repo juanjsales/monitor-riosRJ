@@ -14,7 +14,7 @@
       "summary": "O COR listou alagamento na Rua Leopoldo Bulhões, altura da Linha Amarela. Uma reportagem publicada às 20h10 já descrevia transbordamento e ruas inundadas. A hora de início do transbordamento é desconhecida.",
       "local_source": "https://vozdascomunidades.com.br/favelas/chuva-forte-castiga-favelas-e-rio-entra-em-estagio-3-acari-mare-e-manguinhos-sofrem-com-transbordamento-de-rios/",
       "known_by": "2026-02-09T20:10:00-03:00",
-      "comparison": "Às 20h10 a enchente já estava documentada, 39 min após a preamar prevista das 19h31. Esse intervalo compara dois registros, sem medir o tempo de resposta do rio à chuva.",
+      "comparison": "A reportagem foi publicada às 20h10, 39 min após a preamar prevista das 19h31. O início do transbordamento permanece desconhecido.",
       "rain": {
         "from": "2026-02-09T13:00:00-03:00",
         "through": "2026-02-10T01:00:00-03:00",
@@ -31,8 +31,9 @@
         ["2026-02-09T23:12:00-03:00", 0.72, "Baixa-mar prevista"]
       ],
       "marks": [
-        ["2026-02-09T19:24:00-03:00", "COR · Estágio 3 na cidade", "https://cor.rio/municipio-do-rio-entrou-em-estagio-3-as-19h24-desta-segunda-feira-09-02-2026/"],
-        ["2026-02-09T20:10:00-03:00", "Enchente já documentada em Manguinhos", "https://vozdascomunidades.com.br/favelas/chuva-forte-castiga-favelas-e-rio-entra-em-estagio-3-acari-mare-e-manguinhos-sofrem-com-transbordamento-de-rios/"]
+        ["2026-02-09T19:24:00-03:00", "COR · Estágio 3 na cidade", "https://cor.rio/municipio-do-rio-entrou-em-estagio-3-as-19h24-desta-segunda-feira-09-02-2026/", "official"],
+        ["2026-02-09T20:10:00-03:00", "Enchente já documentada em Manguinhos", "https://vozdascomunidades.com.br/favelas/chuva-forte-castiga-favelas-e-rio-entra-em-estagio-3-acari-mare-e-manguinhos-sofrem-com-transbordamento-de-rios/", "publication"],
+        [null, "Início do transbordamento em Manguinhos", null, "unknown"]
       ]
     },
     {
@@ -58,7 +59,8 @@
         ["2026-11-07T19:59:00-03:00", 0.20, "Baixa-mar prevista"]
       ],
       "marks": [
-        ["2026-11-07T15:20:00-03:00", "COR · Estágio 2 na cidade", "https://cor.rio/municipio-do-rio-de-janeiro-entrou-em-estagio-2-as-15h20-deste-sabado-dia-7-de-novembro-de-2026/"]
+        ["2026-11-07T15:20:00-03:00", "COR · Estágio 2 na cidade", "https://cor.rio/municipio-do-rio-de-janeiro-entrou-em-estagio-2-as-15h20-deste-sabado-dia-7-de-novembro-de-2026/", "official"],
+        [null, "Início do transbordamento em Manguinhos", null, "unknown"]
       ]
     }
   ]

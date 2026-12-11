@@ -7,6 +7,11 @@ const evidenceClock = new Intl.DateTimeFormat("pt-BR", {
   timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit"
 });
 const localClock = stamp => evidenceClock.format(new Date(stamp));
+const markLabels = {
+  occurrence: "Hora da ocorrência",
+  publication: "Hora da publicação",
+  official: "Hora do ato oficial"
+};
 
 function evidenceLink(url, text) {
   const link = document.createElement("a");
@@ -72,11 +77,12 @@ function drawEvidenceTracks(event, percent) {
   const tide = track("Maré prevista");
   const occurrences = track("Registros com hora");
   for (const [row, entries, isEvent] of [[tide, event.tides, false], [occurrences, event.marks, true]]) {
-    for (const [stamp, value, kind] of entries) {
+    for (const [stamp, value, kind, precision] of entries) {
+      if (!stamp) continue;
       const button = jumpEvidence(stamp, "");
       button.className = "marker" + (isEvent ? " event-mark" : "");
       button.style.left = percent(stamp) + "%";
-      button.title = isEvent ? localClock(stamp) + " · " + value :
+      button.title = isEvent ? localClock(stamp) + " · " + markLabels[precision] + " · " + value :
         localClock(stamp) + " · " + kind + " · " + value + " m";
       button.setAttribute("aria-label", button.title);
       row.append(button);
@@ -109,9 +115,10 @@ function loadEvidence(event) {
     evidenceLink(state.evidence.tide_source, "Reprodução da tábua de 2026"),
     evidenceLink(state.evidence.tide_index, "Catálogo do CHM")
   ]);
-  writeEvidenceList("evidenceEvents", event.marks.map(([stamp, title, url]) => {
+  writeEvidenceList("evidenceEvents", event.marks.map(([stamp, title, url, precision]) => {
     const item = document.createDocumentFragment();
-    item.append(jumpEvidence(stamp, localClock(stamp)), evidenceLink(url, title));
+    item.append(stamp ? jumpEvidence(stamp, localClock(stamp) + " · " + markLabels[precision]) :
+      "Horário desconhecido · ", url ? evidenceLink(url, title) : title);
     return item;
   }));
   el("evidenceLocal").textContent = event.summary;

@@ -1,5 +1,13 @@
 # Pré-avisos silenciosos em Manguinhos
 
+## Comparação com chuva medida
+
+O teste experimental usa Piedade e Grande Méier, com gatilho de 10 mm em 15 min ou 15 mm em 1 h. A variante com maré exige preamar prevista a até duas horas da leitura. A amostra reúne 11 episódios com ocorrência e três janelas chuvosas sem alagamento em Manguinhos nos balanços consultados. Cinco episódios têm gatilho de chuva documentado. Em 25 de janeiro de 2026, o Grande Méier registrou 11,6 mm em 15 min até as 18h, 64 minutos antes da preamar prevista de 19h04. Em 7 de novembro de 2026, a leitura horária das 16h ficou fora da janela de duas horas da preamar de 13h14. [Balanço de janeiro do COR](https://cor.rio/acompanhe-as-ocorrencias-relacionadas-a-chuva-neste-sabado-e-domingo-24-1-e-25-01-na-cidade-do-rio-de-janeiro/) · [Tábua de Ilha Fiscal de 2026](https://de.scribd.com/document/986964641/Tabua-das-Mares-2026)
+
+Os boletins são parciais. A cobertura de séries simultâneas das duas estações segue insuficiente nos controles para estimar falsos alarmes. A antecedência também permanece indeterminada sem horários documentados de início dos alagamentos.
+
+## Previsão arquivada com 24 horas de antecedência
+
 **Resultado** · Nenhum dos quatro episódios avaliados atingiu o limiar na previsão arquivada de 24 horas de antecedência. As quatro janelas tiveram cobertura completa das previsões de 1 h e 3 h para os dez pontos e puderam ser cruzadas com a tábua.
 
 | Episódio | Modelo | Maior previsão de 1 h | Maior previsão de 3 h | Pré-avisos |

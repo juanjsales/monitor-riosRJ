@@ -1,0 +1,6 @@
+.github/
+**/__pycache__/
+**/tests/
+**/*.db
+**/*.db-*
+**/*.db.gz
