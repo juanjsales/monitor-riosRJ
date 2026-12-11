@@ -1024,11 +1024,11 @@ function updateIntegration(){
       el("heroCard").className="card hero observacao";
       el("heroTitle").textContent="Risco de cheia sem estimativa";
       let explanation="Aguardando uma leitura recente de chuva do Alerta Rio.";
-      if(state.disconnected)explanation="Sem conexão com o coletor local do painel.";
-      else if(state.error)explanation="O coletor local não conseguiu concluir a coleta.";
+      if(state.disconnected)explanation="Sem conexão com o serviço de coleta do painel.";
+      else if(state.error)explanation="O serviço do painel não conseguiu concluir a coleta.";
+      else if(quality.stale)explanation="O painel ainda não recebeu uma coleta recente. O risco de cheia será reavaliado quando houver novas leituras válidas.";
       else if(reserve)explanation="";
       else if(ar?.error && !ar.published)explanation="O Alerta Rio não enviou leituras válidas de chuva. O painel voltará a calcular o risco quando as leituras chegarem.";
-      else if(quality.label==="Diagnóstico desatualizado")explanation="A última coleta expirou. Aguardando atualização.";
       el("heroSub").textContent=explanation;
     }
     if(rt)maybeNotify(rt,quality);
