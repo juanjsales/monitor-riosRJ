@@ -18,6 +18,12 @@ O coletor também consulta o Cemaden a cada 10 minutos enquanto o Alerta Rio fun
 - **Open-Meteo** (`gfs_seamless` + comparativo `icon_seamless` e `minutely_15`): previsão numérica horária de 24 h e tendência sub-horária interpolada (explicitamente rotulada como modelo global, não radar).
 - **Previsão para amanhã**: na tela principal, o [CPTEC/INPE](https://servicos.cptec.inpe.br/XML/) informa a condição prevista para o município do Rio, e o GFS/NOAA via Open-Meteo informa o acumulado em milímetros para o bairro selecionado, no mesmo dia civil do Rio. O acumulado exige as 24 horas da série. A previsão do CPTEC é informativa e fica fora do cálculo de risco.
 
+## Painel publicado
+
+O [painel na Vercel](https://monitor-faria-timbo.vercel.app/) consulta os dados publicados pelo [coletor no GitHub Actions](https://github.com/juanjsales/monitor-riosRJ/actions/workflows/coletar-chuva.yml). A coleta fica agendada a cada cinco minutos e também pode ser disparada pelo botão **Run workflow**. O GitHub pode atrasar a execução. A tela mostra o horário da última coleta aceita.
+
+A branch `dados-monitor` guarda a base SQLite compactada, o estado mais recente e a avaliação histórica. O coletor restaura a base, acrescenta as leituras e publica os três arquivos em uma única atualização. A Vercel lê os dois JSONs sem executar o coletor.
+
 O ciclo de coleta é adaptativo (**5 min** em tempo seco; **2 min** quando há chuva medida ou Estágio COR ≥ 2) e envia atualizações instantâneas ao navegador via SSE (`/api/stream`). Use `python monitor.py --once` para executar uma coleta avulsa e imprimir o JSON completo. O banco `historico.db` (SQLite WAL) persiste `coletas` (com retenção de 30 dias), `estacoes_medidas` e `previos`. Sem internet, use `python monitor.py --offline` para abrir o replay e as camadas incluídas. A camada **Ruas** requer internet.
 
 Na aba **Replay**, o seletor alterna entre **9 de fevereiro de 2026**, **7 de novembro de 2026** e **4 de fevereiro de 2024** (reanálise ERA5). Nos episódios de 2026, a faixa turquesa é a janela de acumulação dos pluviômetros, os marcadores azuis são pontos da tábua de Ilha Fiscal e os âmbar são registros com horário conhecido.
