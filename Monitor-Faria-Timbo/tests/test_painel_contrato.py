@@ -34,6 +34,15 @@ class PainelContratoTest(unittest.TestCase):
         for texto in ("Classe de risco do modelo", "assumida", "por precaução"):
             self.assertIn(texto, self.html, texto)
 
+    def test_botao_atualizar(self):
+        self.assertRegex(self.html, r'<button id="updateBtn" type="button" hidden>Atualizar</button>')
+        self.assertRegex(self.html, r'<p id="updateStatus"[^>]*role="status"')
+        self.assertIn('"/api/atualizar"', self.html)
+        self.assertRegex(self.html, r"Date\.parse\(state\.live\?\.captured\)>=since")
+        ids = re.search(r'for\(const id of (\[[^\]]*"notifyBtn"[^\]]*\])\)', self.html)
+        self.assertIsNotNone(ids)
+        self.assertNotIn("updateBtn", ids.group(1))
+
 
 if __name__ == "__main__":
     unittest.main()
