@@ -9,6 +9,7 @@ Equacionamento baseado em:
 - Atenuação hidráulica de descarga na foz por maré total (astronômica + maré meteorológica barométrica/S-SE).
 - Classes qualitativas de risco (razão de carga) e checagem de consistência contra episódios documentados (2024 e 2026).
 """
+from datetime import datetime, timedelta, timezone
 import math
 
 # Parâmetros morfométricos verificados da bacia (Borges et al.; hidrografia.json; referencias.json)
@@ -27,6 +28,10 @@ TIDE_BASELINE_M = 0.50
 
 # Contrato do payload de hidrologia (2 = classes qualitativas de risco, sem probabilidade numérica)
 HYDROLOGY_SCHEMA = 2
+# Estimativa SEPARADA por chuva prevista (fallback sem Alerta Rio): nunca alimenta risco em tempo real
+FORECAST_HYDROLOGY_SCHEMA = 1
+# Maior razão 15 min / 1 h dos casos de validate_historical_cases (18/42 mm do caso de 09 fev 2026)
+FORECAST_PEAK_15M_FRACTION = 0.43
 # Limiares da razão de carga R = Qp / (Q_cap * psi) que definem as classes de risco (não calibrados)
 RISK_MODERATE_LOAD = 0.4
 RISK_HIGH_LOAD = 1.0
@@ -384,6 +389,165 @@ def evaluate_hydrology(alerta_rio, tide_info, wind_data=None, cor_stage=None, ne
             "Modelo paramétrico acoplado (IDW + SCS-CN + HU Triangular + Racional 15m + Remanso): "
             "a ausência de régua/linígrafo público no Faria–Timbó gera faixa de incerteza em Ia e maré meteorológica; "
             "a classe de risco é qualitativa e não calibrada estatisticamente."
+        ),
+    }
+
+
+def _finite_rain(value):
+    return (
+        isinstance(value, (int, float)) and not isinstance(value, bool)
+        and math.isfinite(value) and value >= 0
+    )
+
+
+def _forecast_unavailable():
+    return {
+        "schema": FORECAST_HYDROLOGY_SCHEMA,
+        "available": False,
+        "reason": "Previsão incompleta para as próximas 24 h.",
+    }
+
+
+def _forecast_tide_height(curve, hour):
+    """Maior altura astronômica da curva dentro de ±1 h da hora (None sem dado)."""
+    best = None
+    for item in curve if isinstance(curve, list) else []:
+        try:
+            stamp = datetime.fromisoformat(item["time"])
+            height = item["height"]
+        except (KeyError, TypeError, ValueError):
+            continue
+        if (
+            stamp.tzinfo is None or isinstance(height, bool)
+            or not isinstance(height, (int, float)) or not math.isfinite(height)
+        ):
+            continue
+        if abs((stamp - hour).total_seconds()) <= 3600 and (best is None or height > best):
+            best = float(height)
+    return best
+
+
+def evaluate_forecast_hydrology(samples_by_point, end, tide_state=None, wind_data=None):
+    """Estimativa SEPARADA de risco por chuva prevista (Open-Meteo/GFS) para as 24 h seguintes.
+
+    Função pura e independente de evaluate_hydrology: nunca alimenta o risco em tempo real,
+    notificações ou a tabela de previsões. As amostras são somas horárias terminadas em cada instante
+    (mesma convenção de monitor.readings_at).
+    """
+    # Entradas validadas explicitamente; erros de programação não são mascarados como dado incompleto.
+    if not isinstance(samples_by_point, dict) or not isinstance(end, datetime) or end.tzinfo is None:
+        return _forecast_unavailable()
+    end = end.astimezone(timezone.utc)
+    hour = timedelta(hours=1)
+    series = {}
+    for pid, _, _ in BASIN_POINTS:
+        data = samples_by_point.get(pid)
+        if not isinstance(data, dict):
+            return _forecast_unavailable()
+        series[pid] = data
+        for offset in range(-2, 25):
+            if not _finite_rain(data.get(end + offset * hour)):
+                return _forecast_unavailable()
+
+    tide_state = tide_state if isinstance(tide_state, dict) else {}
+    wind_data = wind_data if isinstance(wind_data, dict) else None
+    curve = tide_state.get("curve")
+    surge_m = max(0.0, meteorological_surge_m(wind_data))
+    for item in ((wind_data or {}).get("next_hours") or []):
+        if isinstance(item, dict):
+            surge_m = max(surge_m, meteorological_surge_m({"current": item}))
+    tc_h = concentration_time_hours()
+
+    rows = []
+    point_max_window = 0.0
+    for step in range(1, 25):
+        h = end + step * hour
+        stations = []
+        for pid, lat, lon in BASIN_POINTS:
+            data = series[pid]
+            stations.append({
+                "lat": lat, "lon": lon,
+                "mm_1h": float(data[h]),
+                "mm_4h": sum(float(data[h - k * hour]) for k in range(4)),
+            })
+        spatial = idw_basin_rain(stations)
+        p1h_mean, p4h_mean = spatial["mm_1h"]["mean"], spatial["mm_4h"]["mean"]
+        p1h_hi, p4h_hi = spatial["mm_1h"]["max"], spatial["mm_4h"]["max"]
+        point_max_window = max(point_max_window, p1h_hi)
+
+        # Antecedente: soma parcial (limite inferior) das amostras disponíveis em (h-96h, h]
+        floor_96 = h - 96 * hour
+        known = sum(
+            sum(float(v) for stamp, v in data.items() if floor_96 < stamp <= h and _finite_rain(v))
+            for data in series.values()
+        ) / len(series)
+        cn_eff, amc_label = adjust_cn_amc(max(12.7, known))
+
+        astro = _forecast_tide_height(curve, h)
+        assumed = astro is None
+        if assumed:
+            total_tide = TIDE_UNKNOWN_ASSUMED_M + surge_m
+            low_tide = max(0.0, TIDE_BASELINE_M + surge_m - 0.06)
+        else:
+            total_tide = astro + surge_m
+            low_tide = max(0.0, total_tide - 0.06)
+
+        low = _hydro_load(None, p1h_mean, p4h_mean, cn_eff, 0.20, tc_h, 1.0, low_tide)
+        centre = _hydro_load(None, p1h_mean, p4h_mean, cn_eff, 0.10, tc_h, 1.0, total_tide)
+        high = _hydro_load(
+            FORECAST_PEAK_15M_FRACTION * p1h_hi, p1h_hi, p4h_hi, cn_eff, 0.05, tc_h, 1.0, total_tide + 0.12,
+        )
+        rows.append({
+            "h": h, "low": low["load_ratio"], "centre": centre["load_ratio"], "high": high["load_ratio"],
+            "p1h": p1h_mean, "p4h": p4h_mean, "known": known, "amc": amc_label,
+            "tide": total_tide, "assumed": assumed,
+        })
+
+    max_low = max(r["low"] for r in rows)
+    max_centre = max(r["centre"] for r in rows)
+    max_high = max(r["high"] for r in rows)
+    peak_row = max(rows, key=lambda r: (r["centre"], r["high"])) if max_high > 0 else None
+
+    classes = [risk_class(v) for v in (max_low, max_centre, max_high)]
+    idx = [RISK_CLASSES.index(c) for c in classes]
+    band_min, band_max = RISK_CLASSES[min(idx)], RISK_CLASSES[max(idx)]
+    loads = [max_low, max_centre, max_high]
+    # Maré assumida se qualquer hora que determina a faixa baixa, central ou alta (ou o pico) a assumiu
+    deciding = [peak_row, max(rows, key=lambda r: r["low"]), max(rows, key=lambda r: r["centre"]),
+                max(rows, key=lambda r: r["high"])] if peak_row else []
+    assumed = any(r["assumed"] for r in deciding)
+
+    return {
+        "schema": FORECAST_HYDROLOGY_SCHEMA,
+        "available": True,
+        "source": "Open-Meteo · GFS (modelo)",
+        "window": {"start": end.isoformat(), "end": (end + 24 * hour).isoformat()},
+        "peak": {
+            "start": (peak_row["h"] - hour).isoformat(),
+            "end": peak_row["h"].isoformat(),
+            "p1h_mm": round(peak_row["p1h"], 2),
+            "p4h_mm": round(peak_row["p4h"], 2),
+            "tide_total_m": round(peak_row["tide"], 3),
+        } if peak_row else None,
+        "inputs": {
+            "p1h_point_max_mm": round(point_max_window, 2),
+            "antecedent_known_mm": round(peak_row["known"], 1) if peak_row else None,
+            "amc_class": peak_row["amc"] if peak_row else None,
+        },
+        "forecast_risk": {
+            "risk_class": classes[1],
+            "band": [band_min, band_max],
+            "band_label": risk_band_label(band_min, band_max),
+            "load_ratio": max_centre,
+            "load_ratio_band": [min(loads), max(loads)],
+            "tide_assumed": assumed,
+            "tide_note": TIDE_ASSUMED_NOTE if assumed else None,
+            "calibrated": False,
+        },
+        "limitation": (
+            "Estimativa separada, baseada em previsão horária do modelo GFS (não em chuva medida): "
+            "não capta pancadas curtas e localizadas e não alimenta o risco em tempo real nem os alertas. "
+            "Classe qualitativa, sem calibração estatística."
         ),
     }
 

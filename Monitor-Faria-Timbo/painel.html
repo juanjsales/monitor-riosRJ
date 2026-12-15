@@ -17,7 +17,7 @@ main{max-width:1480px;margin:auto;padding:10px clamp(12px,2.2vw,28px)}header{dis
 .hero.observacao{border-left-color:#58a6ff}.hero.atencao{border-left-color:var(--warn)}.hero.critico{border-left-color:var(--crit);background:linear-gradient(90deg,#251019,var(--panel) 55%)}.hero.indisponivel{border-left-color:var(--line)}
 .hero h2{font-size:clamp(18px,2vw,22px);margin-bottom:2px}.hero p{font-size:12.5px;color:var(--muted)}
 .diagnosis-status{font-size:13px;line-height:1.5}.diagnosis-status p{margin-top:4px}.study-scroll{overflow-x:auto}
-.flood-estimate{margin-top:8px}.flood-estimate #floodHeading{display:flex;justify-content:space-between;gap:10px;align-items:center}.study-evidence{min-width:195px}.study-evidence summary{cursor:pointer}.study-evidence p{margin:5px 0}
+.flood-estimate{margin-top:8px}.flood-estimate #floodHeading,.flood-estimate #floodForecastHeading{display:flex;justify-content:space-between;gap:10px;align-items:center}.study-evidence{min-width:195px}.study-evidence summary{cursor:pointer}.study-evidence p{margin:5px 0}
 .layout{display:grid;grid-template-areas:"map sidebar";grid-template-columns:minmax(0,1fr) 380px;gap:12px;align-items:stretch}.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}.map{height:clamp(360px,54vh,520px);position:relative;isolation:isolate;background:#0b1824}.map:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 65% 40%,#142b3d,#0b1824);z-index:-2}.tiles{position:absolute;inset:0;overflow:hidden;pointer-events:none;opacity:.28;filter:grayscale(1) invert(1) hue-rotate(175deg) sepia(.22);z-index:-1}.tiles img{position:absolute;width:257px;height:257px}
 canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.toolbar{position:absolute;left:10px;top:10px}.toolbar button{background:#0d1a26ed;padding:5px 9px;font-size:12.5px}.toolbar button[aria-pressed=true]{background:var(--water)}.zoom{position:absolute;right:10px;top:10px;display:grid;gap:4px}.zoom button{font-size:17px;line-height:1;width:34px;padding:5px}.map-note{position:absolute;left:10px;bottom:8px;font-size:10.5px;background:#09151dde;padding:3px 7px;border-radius:6px;max-width:calc(100% - 20px)}
 .legend{padding:7px 12px;font-size:11px;color:var(--muted);gap:10px}.dot{display:inline-block;background:var(--water);width:8px;height:8px;border-radius:100%;margin-right:5px}.event-dot{background:var(--gold)}.empty-dot{background:#667d92}.map-card{grid-area:map}.sidebar{padding:12px 14px;display:flex;flex-direction:column;gap:8px}.sidebar select{width:100%;padding:6px 10px}.measures{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.measures div{padding:6px 4px;text-align:center;border-radius:8px;background:#0a141e;border:1px solid var(--line)}.measures b{display:block;font-size:15px;margin-top:1px;font-variant-numeric:tabular-nums}.detail{color:var(--muted);line-height:1.35;font-size:12px}.detail:empty{display:none}.detail a,.map-note a{color:#b2e9ed}
@@ -56,12 +56,12 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}canvas
 main{max-width:1680px;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr);padding:16px clamp(12px,2vw,32px)}
 header{margin:0 0 12px}.tabs button{min-height:36px}.tabs button[aria-disabled=true]{opacity:.6;cursor:progress}
 .layout{min-height:0;grid-template-areas:"sidebar map";grid-template-columns:minmax(280px,340px) minmax(0,1fr);gap:14px}
-.overview{grid-area:sidebar;display:grid;align-content:start;gap:12px;min-height:0;overflow:auto;scrollbar-width:thin}
+.overview{grid-area:sidebar;display:grid;grid-auto-rows:max-content;align-content:start;gap:12px;min-height:0;overflow:auto;scrollbar-width:thin}
 .hero{display:block;margin:0;padding:16px 18px}.hero h2{font-size:clamp(21px,2vw,27px);line-height:1.15;margin-bottom:6px}
 .hero p{font-size:13px}.diagnosis-status{margin-top:12px}
 .diagnosis-status #lastCollection{margin:2px 0 0;font-size:12px}
-.flood-estimate{margin-top:12px}.flood-estimate #floodHeading{font-weight:650;margin:0}
-.flood-estimate #riskScope,.flood-estimate #floodBand,.flood-estimate #floodNotes{font-size:12px}.flood-estimate #floodBand:empty,.flood-estimate #floodNotes:empty{display:none}
+.flood-estimate{margin-top:12px}.flood-estimate #floodHeading,.flood-estimate #floodForecastHeading{font-weight:650;margin:0}
+.flood-estimate #riskScope,.flood-estimate #floodBand,.flood-estimate #floodNotes,.flood-estimate #floodForecastMeasured,.flood-estimate #floodForecastLow,.flood-estimate #floodForecastBasis,.flood-estimate #floodForecastPeak,.flood-estimate #floodForecastNotes{font-size:12px}.flood-estimate #floodBand:empty,.flood-estimate #floodNotes:empty,.flood-estimate #floodForecastMeasured:empty,.flood-estimate #floodForecastLow:empty,.flood-estimate #floodForecastPeak:empty,.flood-estimate #floodForecastNotes:empty{display:none}
 .sidebar{min-width:0;padding:15px 17px;gap:8px}.sidebar h2{font-size:20px}.sidebar select{min-height:38px}
 .measures div{padding:8px 3px}.measures b{font-size:17px}#measureOrigin{font-size:12px}
 .daily-forecast{border-top:1px solid var(--line);padding-top:8px}
@@ -132,6 +132,14 @@ dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:#050
         <p id="riskScope">Trecho em dourado no mapa: Faria–Timbó e Canal do Cunha, na região de Manguinhos.</p>
         <p id="floodBand" class="muted"></p>
         <p id="floodNotes" class="muted"></p>
+      </div>
+      <div class="flood-estimate" id="floodForecast" role="group" aria-labelledby="floodForecastHeading" aria-describedby="floodForecastMeasured floodForecastLow floodForecastBasis floodForecastPeak floodForecastNotes" hidden>
+        <p id="floodForecastHeading"><span>Risco de cheia previsto</span><strong id="floodForecastClass" class="pill"></strong></p>
+        <p id="floodForecastMeasured" class="muted"></p>
+        <p id="floodForecastLow" class="muted"></p>
+        <p id="floodForecastBasis" class="muted"></p>
+        <p id="floodForecastPeak" class="muted"></p>
+        <p id="floodForecastNotes" class="muted"></p>
       </div>
     </div>
   </section>
@@ -927,6 +935,42 @@ function diagnosisQuality(live) {
   return {usable, unavailable, rain, backup, stale, label:stale?"Diagnóstico desatualizado":!live?"Aguardando coleta":
     !usable?"Diagnóstico indisponível":unavailable.length?"Dados parciais":"Diagnóstico atualizado"};
 }
+function forecastEstimate(live, quality) {
+  // Estimativa separada por chuva prevista: só aparece sem chuva medida e nunca alimenta alertas.
+  // Limite próprio de 180 min (mais longo que quality.stale): coletas agendadas atrasam e a previsão cobre 24 h.
+  const fh=live?.hydrology_forecast, fr=fh?.forecast_risk;
+  if(state.mode!=="live" || !live || !quality || quality.usable || quality.rain || state.disconnected || state.error)return null;
+  if(!fh || fh.available!==true || fh.schema!==1 || !fr || !Array.isArray(fr.band) || fr.band.length!==2)return null;
+  const now=Date.now(), age=(now-Date.parse(live.captured))/60000;
+  if(!(age>=-5 && age<=180))return null;
+  if(!(Date.parse(fh.window?.end)>now))return null;
+  if(fh.peak && !(Date.parse(fh.peak.end)+3600000>now))return null;
+  return fh;
+}
+function measuredRainWarning(live, forecast) {
+  // Chuva medida contida no próprio snapshot (relativa a live.captured, não ao relógio): avisa quando supera a previsão.
+  const cap=Date.parse(live?.captured);
+  if(!Number.isFinite(cap))return null;
+  const num=v=>typeof v==="number" && Number.isFinite(v);
+  const inSnapshot=(stamp,minutes)=>{const t=Date.parse(stamp);return Number.isFinite(t) && cap-t<=minutes*60000 && t-cap<=300000;};
+  const ar=live.alerta_rio;
+  const readings=[];
+  for(const s of live.cemaden_hourly||[])if(num(s?.mm_1h) && inSnapshot(s.end,75))readings.push({mm:s.mm_1h,src:"Cemaden",at:s.end});
+  for(const s of ar?.stations||[]){
+    const at=s?.reading_time||ar.published;
+    if(num(s?.mm_1h) && inSnapshot(at,75))readings.push({mm:s.mm_1h,src:"Alerta Rio",at});
+  }
+  const top=readings.reduce((a,b)=>!a||b.mm>a.mm?b:a,null);
+  const modelMax=num(forecast?.inputs?.p1h_point_max_mm)?forecast.inputs.p1h_point_max_mm:0;
+  if(top && top.mm>=5 && top.mm>modelMax)
+    return `O ${top.src} mediu ${formatMM(top.mm)} em 1 h às ${shortClock.format(new Date(top.at))}, mais do que a previsão considera. O risco pode ser maior.`;
+  const m=live.measured;
+  if(m?.fresh && inSnapshot(m.published,90)){
+    const mm24=Math.max(-Infinity,...(m.entries||[]).map(e=>e?.mm).filter(num));
+    if(mm24>=50)return `O Cemaden mediu ${formatMM(mm24)} em 24 h. O solo pode estar encharcado e o risco pode ser maior.`;
+  }
+  return null;
+}
 function maybeNotify(rt, quality) {
   if(state.mode!=="live" || !quality.usable || !state.notifyEnabled ||
       !("Notification" in window) || Notification.permission!=="granted")return;
@@ -1118,18 +1162,38 @@ function updateIntegration(){
       el("floodNotes").textContent=[fr.tide_note,ext?.active&&ext.note?ext.note:null,
         "Classe qualitativa, sem calibração estatística."].filter(Boolean).join(" ");
     }
+    const fe=forecastEstimate(live,quality);
+    el("floodForecast").hidden=!fe;
+    if(fe){
+      const ffr=fe.forecast_risk, fband=ffr.band;
+      el("floodForecastClass").className="pill";
+      const bandText=fband[0]==="baixo" && fband[1]==="baixo"?"Baixo na previsão":
+        String(ffr.band_label||"").charAt(0).toUpperCase()+String(ffr.band_label||"").slice(1);
+      el("floodForecastClass").textContent=bandText;
+      el("floodForecastBasis").textContent=`Baseada em previsão, não em chuva medida. Previsão coletada em ${time.format(new Date(live.captured))}.`;
+      const pk=fe.peak;
+      el("floodForecastPeak").textContent=pk?
+        `Período mais crítico nas 24 h seguintes à coleta: ${time.format(new Date(pk.start))} às ${shortClock.format(new Date(pk.end))}. Média prevista na bacia: ${formatMM(pk.p1h_mm)} em 1 h e ${formatMM(pk.p4h_mm)} em 4 h.`:
+        "A previsão para as 24 h seguintes à coleta não aponta um horário crítico.";
+      el("floodForecastMeasured").textContent=measuredRainWarning(live,fe)||"";
+      el("floodForecastLow").textContent=fband[0]==="baixo"?"Resultado baixo não descarta cheia.":"";
+      el("floodForecastNotes").textContent=[
+        "A previsão é por hora e pode não captar pancadas fortes e localizadas. Classe qualitativa, sem calibração estatística.",
+        ffr.tide_assumed?ffr.tide_note:null
+      ].filter(Boolean).join(" ");
+    }
     el("liveBadges").hidden=!quality.usable;
     el("laySummary").hidden=!quality.usable;
     if(!quality.usable){
       el("heroCard").className="card hero observacao";
-      el("heroTitle").textContent="Risco de cheia sem estimativa";
+      el("heroTitle").textContent=fe?"Risco de cheia sem estimativa por chuva medida":"Risco de cheia sem estimativa";
       let explanation="Aguardando uma leitura recente de chuva do Alerta Rio.";
       if(state.disconnected)explanation="Sem conexão com o serviço de coleta do painel.";
       else if(state.error)explanation="O serviço do painel não conseguiu concluir a coleta.";
       else if(quality.stale)explanation="O painel ainda não recebeu uma coleta recente. O risco de cheia será reavaliado quando houver novas leituras válidas.";
       else if(reserve)explanation="";
       else if(ar?.error && !ar.published)explanation="O Alerta Rio não enviou leituras válidas de chuva. O painel voltará a calcular o risco quando as leituras chegarem.";
-      el("heroSub").textContent=explanation;
+      el("heroSub").textContent=fe?(explanation+" A estimativa abaixo usa a previsão do Open-Meteo.").trim():explanation;
     }
     if(rt)maybeNotify(rt,quality);
   }
