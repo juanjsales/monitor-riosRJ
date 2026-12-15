@@ -115,6 +115,10 @@ def fetch_inea_optional():
 
 def evaluate_neighbor_basins(alerta_rio_data, wind_data=None, tide_info=None, inea_data=None):
     """Cruza bacias vizinhas (Maracanã/Mangue e Acari) com maré e vento como confirmadores regionais."""
+    alerta_rio_data = alerta_rio_data if isinstance(alerta_rio_data, dict) else {}
+    wind_data = wind_data if isinstance(wind_data, dict) else None
+    tide_info = tide_info if isinstance(tide_info, dict) else {}
+    inea_data = inea_data if isinstance(inea_data, dict) else {}
     regional = (alerta_rio_data or {}).get("regional_stations") or {}
     maracana = _summarize_group("Maracanã / Mangue (vizinha sul)", regional.get("maracana_mangue"))
     acari = _summarize_group("Acari / Zona Norte (vizinha norte)", regional.get("acari_zona_norte"))
@@ -139,7 +143,9 @@ def evaluate_neighbor_basins(alerta_rio_data, wind_data=None, tide_info=None, in
     )
     surge_risk = (((wind_data or {}).get("current") or {}).get("bay_surge") or {}).get("risk", "baixo")
     tide_phase = ((tide_info or {}).get("current") or {}).get("phase", "")
-    high_tide = "preamar" in tide_phase or ((tide_info or {}).get("current") or {}).get("height_m", 0.0) >= 0.85
+    tide_height = ((tide_info or {}).get("current") or {}).get("height_m")
+    height_ok = isinstance(tide_height, (int, float)) and not isinstance(tide_height, bool)
+    high_tide = "preamar" in tide_phase or (height_ok and tide_height >= 0.85)
     estuarine_confirm = bool(
         (surge_risk in ("alto", "moderado") or high_tide) and (maracana["status"] != "normal" or inea_alert)
     )

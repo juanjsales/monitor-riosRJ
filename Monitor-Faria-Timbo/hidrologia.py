@@ -7,7 +7,7 @@ Equacionamento baseado em:
 - Método Racional Urbano (15 min) acoplado para núcleos convectivos sub-horários.
 - Fator de deslocamento de tempestade (Tucci & Singh) a partir do fluxo diretor em 700 hPa.
 - Atenuação hidráulica de descarga na foz por maré total (astronômica + maré meteorológica barométrica/S-SE).
-- Calibração e verificação contra episódios documentados (2024 e 2026) com banda de incerteza explícita.
+- Classes qualitativas de risco (razão de carga) e checagem de consistência contra episódios documentados (2024 e 2026).
 """
 import math
 
@@ -24,6 +24,44 @@ Q_CAP_M3S = 95.0
 # Cota hidráulica de referência acima do zero da tábua para cálculo de perda de carga gravitacional na foz
 HEAD_REF_M = 2.20
 TIDE_BASELINE_M = 0.50
+
+# Contrato do payload de hidrologia (2 = classes qualitativas de risco, sem probabilidade numérica)
+HYDROLOGY_SCHEMA = 2
+# Limiares da razão de carga R = Qp / (Q_cap * psi) que definem as classes de risco (não calibrados)
+RISK_MODERATE_LOAD = 0.4
+RISK_HIGH_LOAD = 1.0
+RISK_VERY_HIGH_LOAD = 1.25
+RISK_CLASSES = ("baixo", "moderado", "alto", "muito_alto")
+RISK_LABELS = {"baixo": "Baixo", "moderado": "Moderado", "alto": "Alto", "muito_alto": "Muito alto"}
+# Confirmação externa (COR/INEA) só vale com chuva medida minimamente relevante
+EXTERNAL_CONFIRM_MIN_P1H_MM = 5.0
+# Maré assumida (preamar, mesmo limiar de bacias_vizinhas) quando a tábua não tem dado
+TIDE_UNKNOWN_ASSUMED_M = 0.85
+TIDE_ASSUMED_NOTE = (
+    "Tábua de maré sem dado para este horário: o cálculo considera maré alta (0,85 m) por precaução."
+)
+FLOOD_RISK_NOTE = (
+    "Classe qualitativa pela razão entre a vazão de pico estimada e a capacidade da foz. "
+    "Os limiares não são calibrados: foram conferidos em 3 cheias documentadas e 2 cenários sem cheia."
+)
+
+
+def risk_class(load_ratio):
+    """Classe qualitativa de risco a partir da razão de carga (limiar inclusivo: >=)."""
+    if load_ratio >= RISK_VERY_HIGH_LOAD:
+        return "muito_alto"
+    if load_ratio >= RISK_HIGH_LOAD:
+        return "alto"
+    if load_ratio >= RISK_MODERATE_LOAD:
+        return "moderado"
+    return "baixo"
+
+
+def risk_band_label(min_class, max_class):
+    """Rótulo de faixa ('moderado a alto'); palavra única quando as pontas coincidem."""
+    lo = min_class.replace("_", " ")
+    hi = max_class.replace("_", " ")
+    return lo if lo == hi else f"{lo} a {hi}"
 
 BASIN_POINTS = (
     ("agua-santa", -22.913, -43.310),
@@ -178,7 +216,6 @@ def _hydro_load(p_15m, p_1h, p_4h, cn, lam, tc_h, storm_f, total_tide_m):
     qp_eff = round(qp_raw * storm_f, 2)
     psi = outlet_attenuation(total_tide_m)
     load_ratio = round(qp_eff / (Q_CAP_M3S * psi), 3)
-    prob = round(100.0 / (1.0 + math.exp(-4.2 * (load_ratio - 1.0))), 1)
     return {
         "qe_1h_mm": qe_1h,
         "qe_4h_mm": qe_4h,
@@ -190,12 +227,16 @@ def _hydro_load(p_15m, p_1h, p_4h, cn, lam, tc_h, storm_f, total_tide_m):
         "qp_effective_m3s": qp_eff,
         "psi_foz": psi,
         "load_ratio": load_ratio,
-        "prob_pct": prob,
     }
 
 
 def evaluate_hydrology(alerta_rio, tide_info, wind_data=None, cor_stage=None, neighbors=None):
-    """Executa o modelo acoplado IDW + SCS-CN + HU Triangular + Racional + Remanso com banda de erro."""
+    """Executa o modelo acoplado IDW + SCS-CN + HU Triangular + Racional + Remanso e classifica o risco."""
+    alerta_rio = alerta_rio if isinstance(alerta_rio, dict) else {}
+    tide_info = tide_info if isinstance(tide_info, dict) else {}
+    wind_data = wind_data if isinstance(wind_data, dict) else None
+    cor_stage = cor_stage if isinstance(cor_stage, dict) else None
+    neighbors = neighbors if isinstance(neighbors, dict) else None
     stations = (alerta_rio or {}).get("stations") or []
     fresh_ar = bool((alerta_rio or {}).get("fresh")) and bool(stations)
     active = stations if fresh_ar else []
@@ -211,12 +252,21 @@ def evaluate_hydrology(alerta_rio, tide_info, wind_data=None, cor_stage=None, ne
     storm_f = storm_movement_factor(wind_data)
 
     astro_tide = ((tide_info or {}).get("current") or {}).get("height_m")
-    astro_val = float(astro_tide) if isinstance(astro_tide, (int, float)) else 0.65
+    tide_available = (
+        isinstance(astro_tide, (int, float)) and not isinstance(astro_tide, bool) and math.isfinite(astro_tide)
+    )
+    astro_val = float(astro_tide) if tide_available else None
     surge_m = meteorological_surge_m(wind_data)
-    total_tide_m = round(astro_val + surge_m, 3)
+    if tide_available:
+        total_tide_m = round(astro_val + surge_m, 3)
+        low_tide_m = max(0.0, total_tide_m - 0.06)
+    else:
+        total_tide_m = round(TIDE_UNKNOWN_ASSUMED_M + surge_m, 3)
+        low_tide_m = max(0.0, TIDE_BASELINE_M + surge_m - 0.06)
 
     if not active or p1h_m is None:
         return {
+            "schema": HYDROLOGY_SCHEMA,
             "available": False,
             "reason": "Sem leituras válidas do Alerta Rio para cálculo hidrológico.",
             "parameters": {
@@ -232,7 +282,7 @@ def evaluate_hydrology(alerta_rio, tide_info, wind_data=None, cor_stage=None, ne
     center = _hydro_load(p15_m, p1h_m, p4h_m, cn_eff, 0.10, tc_h, storm_f, total_tide_m)
 
     # Banda inferior de incerteza: lambda=0.20 (mais abstração), margem barométrica -0.06 m
-    low = _hydro_load(p15_m, p1h_m, p4h_m, cn_eff, 0.20, tc_h, storm_f, max(0.0, total_tide_m - 0.06))
+    low = _hydro_load(p15_m, p1h_m, p4h_m, cn_eff, 0.20, tc_h, storm_f, low_tide_m)
 
     # Banda superior de incerteza: incorpora dispersão espacial local + lambda=0.05 + +0.12 m de remanso
     std15 = spatial["mm_15m"]["std"] or 0.0
@@ -244,15 +294,34 @@ def evaluate_hydrology(alerta_rio, tide_info, wind_data=None, cor_stage=None, ne
     hi_tide = total_tide_m + (0.06 if (neighbors or {}).get("estuarine_confirm") else 0.12)
     high = _hydro_load(p15_hi, p1h_hi, p4h_hi, cn_eff, 0.05, tc_h, storm_f, hi_tide)
 
-    # Ajuste bayesiano leve caso COR já esteja em Estágio >= 3 ou INEA confirme cheia vizinha
-    cor_id = (cor_stage or {}).get("id") or 1
-    prob_central = center["prob_pct"]
-    if cor_id >= 3 and p1h_m >= 5.0:
-        prob_central = round(min(99.5, prob_central + 8.0), 1)
-    if (neighbors or {}).get("inea_alert") and p1h_m >= 5.0:
-        prob_central = round(min(99.5, prob_central + 5.0), 1)
+    # Confirmação externa: sinal separado, nunca altera a classe do modelo
+    cor_raw = (cor_stage or {}).get("id")
+    cor_id = cor_raw if isinstance(cor_raw, (int, float)) and not isinstance(cor_raw, bool) and math.isfinite(cor_raw) and cor_raw else 1
+    sources = []
+    if p1h_m >= EXTERNAL_CONFIRM_MIN_P1H_MM:
+        if cor_id >= 3:
+            sources.append("cor")
+        if (neighbors or {}).get("inea_alert"):
+            sources.append("inea")
+    parts = []
+    if "cor" in sources:
+        parts.append(f"COR em Estágio {int(cor_id)}")
+    if "inea" in sources:
+        parts.append("INEA com alerta em bacia vizinha")
+    external = {
+        "active": bool(sources),
+        "sources": sources,
+        "note": f"Confirmação externa: {'; '.join(parts)}. Não altera a classe do modelo." if sources else None,
+    }
+
+    classes = [risk_class(m["load_ratio"]) for m in (low, center, high)]
+    idx = [RISK_CLASSES.index(c) for c in classes]
+    band_min, band_max = RISK_CLASSES[min(idx)], RISK_CLASSES[max(idx)]
+    center_class = classes[1]
+    loads = [low["load_ratio"], center["load_ratio"], high["load_ratio"]]
 
     return {
+        "schema": HYDROLOGY_SCHEMA,
         "available": True,
         "inputs": {
             "p15_idw_mm": p15_m,
@@ -285,27 +354,47 @@ def evaluate_hydrology(alerta_rio, tide_info, wind_data=None, cor_stage=None, ne
             "qp_band_m3s": [low["qp_effective_m3s"], high["qp_effective_m3s"]],
         },
         "tide_hydraulics": {
-            "astro_tide_m": round(astro_val, 3),
+            "tide_available": tide_available,
+            "astro_tide_m": round(astro_val, 3) if tide_available else None,
+            "assumed_astro_tide_m": None if tide_available else TIDE_UNKNOWN_ASSUMED_M,
             "meteo_surge_m": surge_m,
             "total_tide_m": total_tide_m,
             "psi_foz": center["psi_foz"],
             "effective_capacity_m3s": round(Q_CAP_M3S * center["psi_foz"], 1),
         },
-        "flood_probability": {
+        "flood_risk": {
+            "risk_class": center_class,
+            "risk_label": RISK_LABELS[center_class],
+            "band": [band_min, band_max],
+            "band_label": risk_band_label(band_min, band_max),
             "load_ratio": center["load_ratio"],
-            "prob_pct": prob_central,
-            "prob_band_pct": [low["prob_pct"], high["prob_pct"]],
-            "error_halfwidth_pct": round((high["prob_pct"] - low["prob_pct"]) / 2.0, 1),
+            "load_ratio_band": [min(loads), max(loads)],
+            "thresholds": {
+                "moderado": RISK_MODERATE_LOAD,
+                "alto": RISK_HIGH_LOAD,
+                "muito_alto": RISK_VERY_HIGH_LOAD,
+            },
+            "tide_assumed": not tide_available,
+            "tide_note": None if tide_available else TIDE_ASSUMED_NOTE,
+            "external_confirmation": external,
+            "calibrated": False,
+            "note": FLOOD_RISK_NOTE,
         },
         "limitation": (
             "Modelo paramétrico acoplado (IDW + SCS-CN + HU Triangular + Racional 15m + Remanso): "
-            "a ausência de régua/linígrafo público no Faria–Timbó gera banda de incerteza explícita em Ia e maré meteorológica."
+            "a ausência de régua/linígrafo público no Faria–Timbó gera faixa de incerteza em Ia e maré meteorológica; "
+            "a classe de risco é qualitativa e não calibrada estatisticamente."
         ),
     }
 
 
 def validate_historical_cases():
-    """Backtest determinístico sobre casos documentados (2024 e 2026) + cenários sem cheia."""
+    """Checagem de consistência sobre casos documentados (2024 e 2026) + cenários sem cheia.
+
+    Não é uma calibração: verifica apenas que a classe de risco do modelo é "alto" ou
+    superior nos casos com cheia e inferior a "alto" nos cenários sem cheia.
+    """
+    alto_idx = RISK_CLASSES.index("alto")
     tc_h = concentration_time_hours()
     cases = [
         ("Tempo seco (0 mm)", 0.0, 0.0, 0.0, 5.0, 0.45, 1.0, False),
@@ -318,13 +407,14 @@ def validate_historical_cases():
     for label, p15, p1h, p4h, p96, tide_m, storm_f, expected_flood in cases:
         cn, amc = adjust_cn_amc(p96)
         res = _hydro_load(p15, p1h, p4h, cn, 0.10, tc_h, storm_f, tide_m)
-        predicted = res["prob_pct"] >= 50.0
+        cls = risk_class(res["load_ratio"])
+        predicted = RISK_CLASSES.index(cls) >= alto_idx
         results.append({
             "label": label,
             "amc": amc,
             "qp_m3s": res["qp_effective_m3s"],
             "load_ratio": res["load_ratio"],
-            "prob_pct": res["prob_pct"],
+            "risk_class": cls,
             "expected_flood": expected_flood,
             "hit": predicted == expected_flood,
         })
