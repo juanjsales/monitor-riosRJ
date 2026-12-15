@@ -16,8 +16,9 @@ from bacias_vizinhas import evaluate_neighbor_basins, parse_inea_feed
 from cartografia import orient_map
 from cor_status import parse_cor_stage
 from hidrologia import (
-    HYDROLOGY_SCHEMA, RISK_CLASSES, adjust_cn_amc, evaluate_hydrology, idw_basin_rain, risk_class, scs_runoff,
-    validate_historical_cases,
+    BASIN_POINTS, FORECAST_HYDROLOGY_SCHEMA, HYDROLOGY_SCHEMA, RISK_CLASSES, TIDE_ASSUMED_NOTE,
+    TIDE_UNKNOWN_ASSUMED_M, adjust_cn_amc, evaluate_forecast_hydrology, evaluate_hydrology, idw_basin_rain,
+    risk_class, scs_runoff, validate_historical_cases,
 )
 from mares import TIDES_PATH, interpolate_tide, tide_state, tide_window
 from medicoes import parse_hourly, parse_observed
@@ -466,6 +467,180 @@ class LivePayloadUpgradeTests(unittest.TestCase):
             out = _enrich_live_payload(live)
             self.assertEqual(out["hydrology"]["schema"], HYDROLOGY_SCHEMA)
             self.assertIsInstance(out["neighbors"], dict)
+
+
+_FH = timedelta(hours=1)
+_FEND = datetime(2026, 12, 15, 12, tzinfo=timezone.utc)
+
+
+def _forecast_samples(overrides=None, base=0.0, back=2, past=None):
+    """Séries horárias por ponto: end-back h .. end+24 h; `past` = {deslocamento_h: mm} para chuva anterior."""
+    overrides = overrides or {}
+    out = {}
+    for pid, _, _ in BASIN_POINTS:
+        data = {_FEND + k * _FH: overrides.get(k, base) for k in range(-back, 25)}
+        for k, v in (past or {}).items():
+            data[_FEND + k * _FH] = v
+        out[pid] = data
+    return out
+
+
+def _flat_curve(height, hours_back=4):
+    return {"curve": [
+        {"time": (_FEND + timedelta(minutes=30 * i) - hours_back * _FH).isoformat(), "height": height}
+        for i in range(0, 2 * (24 + hours_back) + 3)
+    ]}
+
+
+class ForecastHydrologyTests(unittest.TestCase):
+    def test_uniform_30mm_reference_value_and_peak_hour(self):
+        out = evaluate_forecast_hydrology(_forecast_samples({5: 30.0}), _FEND, _flat_curve(0.50))
+        self.assertTrue(out["available"])
+        self.assertEqual(out["schema"], FORECAST_HYDROLOGY_SCHEMA)
+        fr = out["forecast_risk"]
+        self.assertAlmostEqual(fr["load_ratio"], 1.145, places=2)
+        self.assertEqual(fr["risk_class"], "alto")
+        self.assertFalse(fr["calibrated"])
+        self.assertNotIn("flood_risk", out)
+        self.assertEqual(out["peak"]["start"], (_FEND + 4 * _FH).isoformat())
+        self.assertEqual(out["peak"]["end"], (_FEND + 5 * _FH).isoformat())
+        self.assertAlmostEqual(out["peak"]["p1h_mm"], 30.0, places=1)
+        self.assertEqual(out["window"], {"start": _FEND.isoformat(), "end": (_FEND + 24 * _FH).isoformat()})
+        lo, hi = fr["band"]
+        self.assertLessEqual(RISK_CLASSES.index(lo), RISK_CLASSES.index(fr["risk_class"]))
+        self.assertGreaterEqual(RISK_CLASSES.index(hi), RISK_CLASSES.index(fr["risk_class"]))
+        self.assertLessEqual(fr["load_ratio_band"][0], fr["load_ratio"])
+        self.assertGreaterEqual(fr["load_ratio_band"][1], fr["load_ratio"])
+        self.assertEqual(out["inputs"]["p1h_point_max_mm"], 30.0)
+
+    def test_zero_rain_is_available_baixo_without_peak(self):
+        out = evaluate_forecast_hydrology(_forecast_samples(), _FEND, _flat_curve(0.50))
+        self.assertTrue(out["available"])
+        self.assertEqual(out["forecast_risk"]["risk_class"], "baixo")
+        self.assertEqual(out["forecast_risk"]["band"], ["baixo", "baixo"])
+        self.assertIsNone(out["peak"])
+        self.assertIsNone(out["inputs"]["antecedent_known_mm"])
+        self.assertIsNone(out["inputs"]["amc_class"])
+        self.assertFalse(out["forecast_risk"]["tide_assumed"])
+
+    def test_incomplete_input_is_unavailable_without_forecast_risk(self):
+        missing_hour = _forecast_samples({5: 30.0})
+        del missing_hour["piedade"][_FEND + 10 * _FH]
+        missing_point = _forecast_samples({5: 30.0})
+        del missing_point["manguinhos"]
+        short_tail = _forecast_samples({5: 30.0})
+        del short_tail["pilares"][_FEND + 24 * _FH]
+        no_past = _forecast_samples({5: 30.0}, back=1)
+        for bad in (missing_hour, missing_point, short_tail, no_past, {}, None, "x"):
+            out = evaluate_forecast_hydrology(bad, _FEND, _flat_curve(0.50))
+            self.assertFalse(out["available"])
+            self.assertEqual(out["schema"], FORECAST_HYDROLOGY_SCHEMA)
+            self.assertEqual(out["reason"], "Previsão incompleta para as próximas 24 h.")
+            self.assertNotIn("forecast_risk", out)
+        self.assertFalse(evaluate_forecast_hydrology(_forecast_samples(), datetime(2026, 12, 15, 12))["available"])
+
+    def test_hour_in_progress_is_part_of_the_window(self):
+        out = evaluate_forecast_hydrology(_forecast_samples({1: 30.0}), _FEND, _flat_curve(0.50))
+        self.assertEqual(out["peak"]["end"], (_FEND + _FH).isoformat())
+        self.assertEqual(out["forecast_risk"]["risk_class"], "alto")
+
+    def test_antecedent_rain_selects_amc(self):
+        wet = evaluate_forecast_hydrology(
+            _forecast_samples({5: 30.0}, back=48, past={-48: 60.0}), _FEND, _flat_curve(0.50))
+        dry = evaluate_forecast_hydrology(_forecast_samples({5: 30.0}, back=48), _FEND, _flat_curve(0.50))
+        self.assertTrue(wet["inputs"]["amc_class"].startswith("AMC III"))
+        self.assertTrue(dry["inputs"]["amc_class"].startswith("AMC II "))
+        self.assertGreater(wet["forecast_risk"]["load_ratio"], dry["forecast_risk"]["load_ratio"])
+
+    def test_high_tide_increases_load(self):
+        low = evaluate_forecast_hydrology(_forecast_samples({5: 30.0}), _FEND, _flat_curve(0.20))
+        high = evaluate_forecast_hydrology(_forecast_samples({5: 30.0}), _FEND, _flat_curve(1.10))
+        self.assertGreater(high["forecast_risk"]["load_ratio"], low["forecast_risk"]["load_ratio"])
+
+    def test_missing_curve_assumes_tide_with_note(self):
+        for tide in (None, {}, {"curve": []}):
+            out = evaluate_forecast_hydrology(_forecast_samples({5: 30.0}), _FEND, tide)
+            fr = out["forecast_risk"]
+            self.assertTrue(fr["tide_assumed"])
+            self.assertEqual(fr["tide_note"], TIDE_ASSUMED_NOTE)
+            self.assertEqual(out["peak"]["tide_total_m"], TIDE_UNKNOWN_ASSUMED_M)
+
+    def test_partial_tide_coverage_flags_assumed_when_a_deciding_hour_lacks_it(self):
+        # Curva cobre só as primeiras 3 h: a hora do pico (end+5h) fica sem maré -> assumida
+        partial = {"curve": [
+            {"time": (_FEND + timedelta(minutes=30 * i)).isoformat(), "height": 0.50} for i in range(0, 7)
+        ]}
+        out = evaluate_forecast_hydrology(_forecast_samples({5: 30.0}), _FEND, partial)
+        self.assertTrue(out["forecast_risk"]["tide_assumed"])
+        self.assertEqual(out["forecast_risk"]["tide_note"], TIDE_ASSUMED_NOTE)
+        # Chuva só nas horas cobertas: nenhuma hora decisiva usa maré assumida
+        covered = evaluate_forecast_hydrology(_forecast_samples({2: 30.0}), _FEND, partial)
+        self.assertFalse(covered["forecast_risk"]["tide_assumed"])
+        self.assertIsNone(covered["forecast_risk"]["tide_note"])
+
+    def test_high_band_exceeds_centre_for_uniform_rain(self):
+        out = evaluate_forecast_hydrology(_forecast_samples({5: 30.0}), _FEND, _flat_curve(0.50))
+        self.assertGreater(out["forecast_risk"]["load_ratio_band"][1], out["forecast_risk"]["load_ratio"])
+
+    def test_wind_surge_never_lowers_the_load(self):
+        wind = {"current": {"surface": {"pressure_hpa": 1000.0, "speed_kmh": 30.0, "from_deg": 165}}, "next_hours": []}
+        calm = evaluate_forecast_hydrology(_forecast_samples({5: 30.0}), _FEND, _flat_curve(0.50))
+        windy = evaluate_forecast_hydrology(_forecast_samples({5: 30.0}), _FEND, _flat_curve(0.50), wind)
+        self.assertGreater(windy["forecast_risk"]["load_ratio"], calm["forecast_risk"]["load_ratio"])
+
+
+class CollectForecastIsolationTests(unittest.TestCase):
+    def test_forecast_never_reaches_realtime_or_previos(self):
+        import tempfile
+        from unittest import mock
+        import monitor
+
+        def dataset():
+            start = _FEND - timedelta(hours=48)
+            times = [(start + k * _FH).strftime("%Y-%m-%dT%H:%M") for k in range(0, 48 + 24 * 3 + 2)]
+            return {"hourly_units": {"precipitation": "mm"}, "utc_offset_seconds": 0,
+                    "hourly": {"time": times, "precipitation": [50.0] * len(times)}}
+
+        unavailable_rain = {"source": "x", "url": "x", "feed_url": "x", "published": None, "fresh": False,
+                            "stations": [], "error": "indisponível", "landslide": {"guanabara": None, "basins": {}}}
+        wind_down = {"source": "x", "url": "x", "radars": [], "current": None, "next_hours": [],
+                     "limitation": "indisponível", "error": "Vento indisponível"}
+        seen = {}
+        real_realtime = monitor.evaluate_realtime
+
+        def spy(*args, **kwargs):
+            seen["args"], seen["kwargs"] = args, kwargs
+            return real_realtime(*args, **kwargs)
+
+        class FixedDatetime(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return (_FEND + timedelta(minutes=20)).astimezone(tz)
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.multiple(
+            monitor, DATABASE=Path(tmp) / "teste.db", evaluate_realtime=spy, datetime=FixedDatetime,
+            precipitation=lambda historical: [dataset() for _ in monitor.POINTS],
+            short_models=lambda: {"error": "x"}, fetch_cptec_condition=lambda *a: None,
+        ), mock.patch("alerta_rio.fetch_alerta_rio", lambda now: dict(unavailable_rain)), \
+                mock.patch("cor_status.fetch_cor_stage", lambda: {"id": None, "stage": None, "error": "x"}), \
+                mock.patch("medicoes.fetch_observed", lambda now: {"entries": [], "error": "x"}), \
+                mock.patch("medicoes.fetch_hourly", lambda now, completed_only=False: []), \
+                mock.patch("vento.fetch_wind", lambda now: dict(wind_down)), \
+                mock.patch("bacias_vizinhas.fetch_inea_optional",
+                           lambda: {"configured": False, "readings": {}, "error": None}):
+            payload = monitor.collect()
+            with closing(sqlite3.connect(Path(tmp) / "teste.db")) as connection:
+                previos = [row[0] for row in connection.execute("SELECT payload FROM previos")]
+
+        self.assertFalse(payload["hydrology"]["available"])
+        self.assertTrue(payload["hydrology_forecast"]["available"])
+        self.assertIn(payload["hydrology_forecast"]["forecast_risk"]["risk_class"], ("alto", "muito_alto"))
+        self.assertIs(seen["kwargs"]["hydrology"], payload["hydrology"])
+        self.assertNotIn("hydrology_forecast", json.dumps([seen["args"], seen["kwargs"]], default=str))
+        self.assertNotIn("forecast_risk", json.dumps([seen["args"], seen["kwargs"]], default=str))
+        self.assertTrue(previos, "o cenário precisa gravar linhas em previos para o teste não ser vazio")
+        for row in previos:
+            self.assertNotIn("hydrology_forecast", row)
 
 
 if __name__ == "__main__":

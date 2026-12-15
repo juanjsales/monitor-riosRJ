@@ -6,6 +6,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import sqlite3
+import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlencode, urlsplit
@@ -249,7 +250,7 @@ def collect(*, compare_rain_sources=False):
     from alerta_rio import fetch_alerta_rio
     from bacias_vizinhas import evaluate_neighbor_basins, fetch_inea_optional
     from cor_status import fetch_cor_stage
-    from hidrologia import evaluate_hydrology
+    from hidrologia import evaluate_forecast_hydrology, evaluate_hydrology
     from medicoes import fetch_hourly, fetch_observed
     from vento import analyze_station_propagation, fetch_wind
 
@@ -301,6 +302,13 @@ def collect(*, compare_rain_sources=False):
         alerta_rio, measured, tide_now, tides, silent, cor_stage, captured,
         wind_data=wind, propagation=propagation, neighbors=neighbors, hydrology=hydrology,
     )
+    # Estimativa separada por chuva prevista: só vai ao payload; nunca entra em evaluate_realtime
+    try:
+        hydrology_forecast = evaluate_forecast_hydrology(
+            {point[0]: item for point, item in zip(POINTS, samples, strict=True)}, end, tide_now, wind)
+    except Exception as exc:
+        print(f"Estimativa por previsão falhou: {type(exc).__name__}", file=sys.stderr)
+        hydrology_forecast = {"schema": 1, "available": False, "reason": "Falha interna no cálculo da previsão."}
 
     payload = {
         "captured": captured.isoformat(), "end": end.isoformat(),
@@ -314,6 +322,7 @@ def collect(*, compare_rain_sources=False):
         "daily_forecast_comparison": comparison,
         "measured": measured, "cemaden_hourly": cemaden_hourly, "alerta_rio": alerta_rio, "cor_stage": cor_stage,
         "wind": wind, "propagation": propagation, "neighbors": neighbors, "hydrology": hydrology,
+        "hydrology_forecast": hydrology_forecast,
         "tides": tides, "tide_state": tide_now,
         "tide_source": tide_source, "silent": silent, "realtime": realtime,
     }
