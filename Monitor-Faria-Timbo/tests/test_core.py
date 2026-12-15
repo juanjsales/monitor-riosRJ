@@ -15,10 +15,14 @@ from avaliacao_medida import hourly_source_coverage
 from bacias_vizinhas import evaluate_neighbor_basins, parse_inea_feed
 from cartografia import orient_map
 from cor_status import parse_cor_stage
-from hidrologia import adjust_cn_amc, evaluate_hydrology, idw_basin_rain, scs_runoff, validate_historical_cases
+from hidrologia import (
+    HYDROLOGY_SCHEMA, RISK_CLASSES, adjust_cn_amc, evaluate_hydrology, idw_basin_rain, risk_class, scs_runoff,
+    validate_historical_cases,
+)
 from mares import TIDES_PATH, interpolate_tide, tide_state, tide_window
 from medicoes import parse_hourly, parse_observed
 from percurso import build_route
+from monitor import _enrich_live_payload
 from previos import evaluate, evaluate_realtime
 from vento import analyze_station_propagation, analyze_wind_snapshot, compass_label, parse_wind_response
 
@@ -269,6 +273,16 @@ class NeighborBasinsAndCertaintyTests(unittest.TestCase):
         self.assertEqual(rt["certainty"]["level"], "muito_alta")
 
 
+_HYDRO_AR = {
+    "fresh": True,
+    "stations": [
+        {"id": "13", "name": "Piedade", "lat": -22.8918, "lon": -43.3100, "mm_15m": 8.0, "mm_1h": 24.0, "mm_4h": 34.0, "mm_24h": 48.0, "mm_96h": 75.0},
+        {"id": "23", "name": "Grande Méier", "lat": -22.8980, "lon": -43.2850, "mm_15m": 6.0, "mm_1h": 20.0, "mm_4h": 28.0, "mm_24h": 40.0, "mm_96h": 65.0},
+    ],
+}
+_HYDRO_WIND = {"current": {"surface": {"speed_kmh": 24.0, "from_deg": 165.0, "pressure_hpa": 1006.0}, "level_700hpa": {"regime": "montante_jusante", "speed_kmh": 30.0}}}
+
+
 class HydrologicalMathTests(unittest.TestCase):
     def test_amc_cn_and_scs_runoff_equations(self):
         cn_dry, cls_dry = adjust_cn_amc(5.0)
@@ -298,9 +312,103 @@ class HydrologicalMathTests(unittest.TestCase):
         self.assertTrue(hy["available"])
         self.assertGreater(hy["tide_hydraulics"]["meteo_surge_m"], 0.05)
         self.assertLess(hy["tide_hydraulics"]["psi_foz"], 0.90)
-        lo, hi = hy["flood_probability"]["prob_band_pct"]
-        self.assertLessEqual(lo, hy["flood_probability"]["prob_pct"])
-        self.assertLessEqual(hy["flood_probability"]["prob_pct"], hi)
+        self.assertEqual(hy["schema"], 2)
+        self.assertNotIn("flood_probability", hy)
+        fr = hy["flood_risk"]
+        lo, hi = fr["band"]
+        self.assertLessEqual(RISK_CLASSES.index(lo), RISK_CLASSES.index(fr["risk_class"]))
+        self.assertLessEqual(RISK_CLASSES.index(fr["risk_class"]), RISK_CLASSES.index(hi))
+        self.assertEqual(hy["tide_hydraulics"]["astro_tide_m"], 1.05)
+        self.assertFalse(fr["tide_assumed"])
+        self.assertFalse(fr["calibrated"])
+
+    def test_risk_class_boundaries(self):
+        expected = [(0, "baixo"), (0.399, "baixo"), (0.4, "moderado"), (0.999, "moderado"),
+                    (1.0, "alto"), (1.249, "alto"), (1.25, "muito_alto")]
+        for ratio, cls in expected:
+            self.assertEqual(risk_class(ratio), cls, ratio)
+
+    def test_missing_tide_assumes_high_tide_never_lowers_risk(self):
+        ref = evaluate_hydrology(_HYDRO_AR, {"current": {"height_m": 0.65}}, wind_data=_HYDRO_WIND)
+        for tide in (None, {"current": None}, {"current": {"height_m": None}}, {"current": {"height_m": "1.0"}},
+                     {"current": {"height_m": True}}):
+            hy = evaluate_hydrology(_HYDRO_AR, tide, wind_data=_HYDRO_WIND)
+            fr, th = hy["flood_risk"], hy["tide_hydraulics"]
+            self.assertTrue(fr["tide_assumed"], tide)
+            self.assertTrue(fr["tide_note"])
+            self.assertFalse(th["tide_available"])
+            self.assertIsNone(th["astro_tide_m"])
+            self.assertEqual(th["assumed_astro_tide_m"], 0.85)
+            self.assertGreaterEqual(fr["load_ratio"], ref["flood_risk"]["load_ratio"])
+            band = fr["load_ratio_band"]
+            self.assertLessEqual(band[0], fr["load_ratio"])
+            self.assertLessEqual(fr["load_ratio"], band[1])
+        zero = evaluate_hydrology(_HYDRO_AR, {"current": {"height_m": 0.0}}, wind_data=_HYDRO_WIND)
+        self.assertFalse(zero["flood_risk"]["tide_assumed"])
+        self.assertEqual(zero["tide_hydraulics"]["astro_tide_m"], 0.0)
+        self.assertIsNone(zero["tide_hydraulics"]["assumed_astro_tide_m"])
+
+    def test_external_confirmation_does_not_change_class(self):
+        tide = {"current": {"height_m": 0.8}}
+        base = evaluate_hydrology(_HYDRO_AR, tide, wind_data=_HYDRO_WIND)
+        conf = evaluate_hydrology(_HYDRO_AR, tide, wind_data=_HYDRO_WIND, cor_stage={"id": 3},
+                                  neighbors={"inea_alert": True})
+        self.assertEqual(base["flood_risk"]["risk_class"], conf["flood_risk"]["risk_class"])
+        self.assertEqual(base["flood_risk"]["load_ratio"], conf["flood_risk"]["load_ratio"])
+        self.assertFalse(base["flood_risk"]["external_confirmation"]["active"])
+        ext = conf["flood_risk"]["external_confirmation"]
+        self.assertTrue(ext["active"])
+        self.assertEqual(ext["sources"], ["cor", "inea"])
+        self.assertIn("Não altera a classe", ext["note"])
+        weak_ar = {"fresh": True, "stations": [dict(_HYDRO_AR["stations"][0], mm_1h=3.0, mm_15m=1.0, mm_4h=4.0)]}
+        weak = evaluate_hydrology(weak_ar, tide, cor_stage={"id": 3}, neighbors={"inea_alert": True})
+        self.assertFalse(weak["flood_risk"]["external_confirmation"]["active"])
+        self.assertIsNone(weak["flood_risk"]["external_confirmation"]["note"])
+
+    def test_external_confirmation_ignores_non_finite_cor_id(self):
+        tide = {"current": {"height_m": 0.8}}
+        for bad in (float("inf"), float("-inf"), float("nan")):
+            hy = evaluate_hydrology(_HYDRO_AR, tide, wind_data=_HYDRO_WIND, cor_stage={"id": bad})
+            self.assertNotIn("cor", hy["flood_risk"]["external_confirmation"]["sources"])
+            self.assertFalse(hy["flood_risk"]["external_confirmation"]["active"])
+
+    def test_unavailable_branch_carries_schema(self):
+        hy = evaluate_hydrology({"fresh": False, "stations": []}, None)
+        self.assertFalse(hy["available"])
+        self.assertEqual(hy["schema"], 2)
+
+    def test_previos_reasons_use_class_without_percent(self):
+        now = datetime(2026, 12, 10, 19, 0, tzinfo=BRT).astimezone(timezone.utc)
+        ar = {"fresh": True, "stations": [{"name": "Piedade", "mm_15m": 0.0, "mm_1h": 1.0, "mm_4h": 1.0, "mm_24h": 1.0, "mm_96h": 1.0}]}
+        hydro = {
+            "schema": 2, "available": True,
+            "hydrograph": {"qp_effective_m3s": 95.0},
+            "tide_hydraulics": {"effective_capacity_m3s": 95.0},
+            "flood_risk": {"load_ratio": 1.0, "risk_class": "alto", "risk_label": "Alto",
+                           "band_label": "moderado a alto", "tide_assumed": True},
+        }
+        tide = {"current": {"phase": "vazante", "height_m": 0.3}}
+        rt = evaluate_realtime(ar, {"fresh": True, "entries": []}, tide, [], {"matches": []}, {"id": 1}, now, hydrology=hydro)
+        self.assertEqual(rt["level"], "atencao")
+        text = " ".join(rt["reasons"])
+        self.assertIn("risco do modelo alto", text)
+        self.assertIn("faixa moderado a alto", text)
+        self.assertIn("Maré sem dado", text)
+        self.assertNotIn("%", text)
+        hydro["flood_risk"]["load_ratio"] = 0.999
+        rt = evaluate_realtime(ar, {"fresh": True, "entries": []}, tide, [], {"matches": []}, {"id": 1}, now, hydrology=hydro)
+        self.assertNotEqual(rt["level"], "atencao")
+        self.assertIn("R=0.99;", " ".join(rt["reasons"]))
+        hydro["flood_risk"]["load_ratio"] = 0.496
+        rt = evaluate_realtime(ar, {"fresh": True, "entries": []}, tide, [], {"matches": []}, {"id": 1}, now, hydrology=hydro)
+        self.assertIn("R=0.49;", " ".join(rt["reasons"]))
+        legacy = {"available": True, "flood_probability": {"load_ratio": 2.0}}
+        rt = evaluate_realtime(ar, {"fresh": True, "entries": []}, tide, [], {"matches": []}, {"id": 1}, now, hydrology=legacy)
+        self.assertIn("level", rt)
+
+    def test_neighbor_basins_tolerate_missing_tide_height(self):
+        nb = evaluate_neighbor_basins({"fresh": True, "stations": []}, tide_info={"current": {"phase": "vazante", "height_m": None}})
+        self.assertFalse(nb["estuarine_confirm"])
 
     def test_historical_flood_backtest_consistency(self):
         results = validate_historical_cases()
@@ -309,6 +417,55 @@ class HydrologicalMathTests(unittest.TestCase):
         nov = next(r for r in results if "07 nov 2026" in r["label"])
         fev = next(r for r in results if "09 fev 2026" in r["label"])
         self.assertGreater(fev["qp_m3s"], nov["qp_m3s"])
+        self.assertTrue(all("prob_pct" not in r and r["risk_class"] in RISK_CLASSES for r in results))
+
+
+class LivePayloadUpgradeTests(unittest.TestCase):
+    def _live(self, hydrology):
+        return {
+            "captured": "2026-12-10T22:00:00+00:00",
+            "alerta_rio": _HYDRO_AR,
+            "tide_state": {"current": {"phase": "preamar", "height_m": 1.05}},
+            "wind": {"current": {"surface": _HYDRO_WIND["current"]["surface"], "level_700hpa": {"regime": "montante_jusante", "speed_kmh": 30.0, "note": "700 hPa"}}},
+            "cor_stage": {"id": 1},
+            "neighbors": {},
+            "hydrology": hydrology,
+            "realtime": {"level": "normal", "certainty": {"score": 0}, "reasons": []},
+        }
+
+    def test_legacy_snapshot_is_upgraded_and_realtime_recomputed(self):
+        live = self._live({"available": True, "flood_probability": {"load_ratio": 0.5, "prob_pct": 30.0}})
+        out = _enrich_live_payload(live)
+        self.assertEqual(out["hydrology"]["schema"], HYDROLOGY_SCHEMA)
+        self.assertNotIn("flood_probability", out["hydrology"])
+        self.assertIn("flood_risk", out["hydrology"])
+        self.assertIn("maxima", out["realtime"])
+
+    def test_schema2_snapshot_left_untouched(self):
+        hy = {"schema": 2, "available": True, "marker": "keep"}
+        live = self._live(hy)
+        before = json.dumps(live, sort_keys=True)
+        out = _enrich_live_payload(live)
+        self.assertEqual(json.dumps(out, sort_keys=True), before)
+
+    def test_non_dict_hydrology_and_missing_alerta_rio_do_not_crash(self):
+        for bad in ("x", [1]):
+            live = self._live(bad)
+            live.pop("alerta_rio")
+            out = _enrich_live_payload(live)
+            self.assertEqual(out["hydrology"]["schema"], HYDROLOGY_SCHEMA)
+            self.assertFalse(out["hydrology"]["available"])
+
+    def test_non_dict_inputs_do_not_crash(self):
+        for bad in (["a"], "texto"):
+            live = self._live({"available": True, "flood_probability": {}})
+            live["alerta_rio"] = bad
+            live["tide_state"] = bad
+            live["cor_stage"] = bad
+            live.pop("neighbors")
+            out = _enrich_live_payload(live)
+            self.assertEqual(out["hydrology"]["schema"], HYDROLOGY_SCHEMA)
+            self.assertIsInstance(out["neighbors"], dict)
 
 
 if __name__ == "__main__":

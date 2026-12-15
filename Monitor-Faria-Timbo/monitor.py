@@ -355,9 +355,13 @@ def _enrich_live_payload(live):
     if not isinstance(live, dict):
         return live
     ar = live.get("alerta_rio")
+    ar = ar if isinstance(ar, dict) else None
     tide_now = live.get("tide_state")
+    tide_now = tide_now if isinstance(tide_now, dict) else None
     wind = live.get("wind")
+    wind = wind if isinstance(wind, dict) else None
     cor_stage = live.get("cor_stage")
+    cor_stage = cor_stage if isinstance(cor_stage, dict) else None
     if ar and "regional_stations" not in ar:
         from alerta_rio import NEIGHBOR_GROUPS
         by_id = {str(st.get("id")): st for st in (ar.get("stations") or [])}
@@ -368,11 +372,16 @@ def _enrich_live_payload(live):
     if "neighbors" not in live:
         from bacias_vizinhas import evaluate_neighbor_basins
         live["neighbors"] = evaluate_neighbor_basins(ar, wind_data=wind, tide_info=tide_now)
-    if "hydrology" not in live:
+    hydro_upgraded = False
+    from hidrologia import HYDROLOGY_SCHEMA
+    hy = live.get("hydrology")
+    # Snapshots antigos (sem hydrology ou com schema anterior, que usava flood_probability) são recalculados
+    if not isinstance(hy, dict) or hy.get("schema") != HYDROLOGY_SCHEMA:
         from hidrologia import evaluate_hydrology
         live["hydrology"] = evaluate_hydrology(ar, tide_now, wind_data=wind, cor_stage=cor_stage, neighbors=live.get("neighbors"))
+        hydro_upgraded = True
     rt = live.get("realtime")
-    if isinstance(rt, dict) and "certainty" not in rt:
+    if isinstance(rt, dict) and ("certainty" not in rt or hydro_upgraded):
         try:
             now = datetime.fromisoformat(live["captured"])
         except (KeyError, ValueError, TypeError):

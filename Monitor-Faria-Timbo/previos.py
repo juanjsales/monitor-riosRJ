@@ -2,10 +2,17 @@
 from datetime import datetime, timedelta
 import math
 
+from hidrologia import RISK_HIGH_LOAD, RISK_MODERATE_LOAD, RISK_VERY_HIGH_LOAD
+
 HOUR = timedelta(hours=1)
 HORIZON = 24 * HOUR
 TIDE_WINDOW = 2 * HOUR
 LIMITS = (15, 25)
+
+
+def _trunc2(value):
+    """Trunca para 2 casas (em direcao a zero), igual ao painel."""
+    return math.trunc(value * 100 + math.copysign(1e-9, value)) / 100
 
 
 def series(dataset, variable):
@@ -240,18 +247,18 @@ def evaluate_realtime(
     neigh = neighbors or {}
     regional_confirm = bool(neigh.get("regional_saturation") or neigh.get("estuarine_confirm") or neigh.get("inea_alert"))
     hydro_avail = bool((hydrology or {}).get("available"))
-    hydro_prob = ((hydrology or {}).get("flood_probability") or {}) if hydro_avail else {}
-    hydro_load = hydro_prob.get("load_ratio") or 0.0
+    hydro_risk = ((hydrology or {}).get("flood_risk") or {}) if hydro_avail else {}
+    hydro_load = hydro_risk.get("load_ratio") or 0.0
 
     reasons = []
     if not active_stations and not cem_entries:
         level = "indisponivel"
         label = "Telemetria observada indisponível"
         reasons.append("Nenhuma estação pluviométrica com leitura recente válida.")
-    elif (heavy_now and (near_high_tide or cor_id >= 3 or surge_risk == "alto" or neigh.get("estuarine_confirm") or hydro_load >= 1.25)) or cor_id >= 4:
+    elif (heavy_now and (near_high_tide or cor_id >= 3 or surge_risk == "alto" or neigh.get("estuarine_confirm") or hydro_load >= RISK_VERY_HIGH_LOAD)) or cor_id >= 4:
         level = "critico"
         label = "Crítico · chuva forte observada"
-    elif trigger_now or hydro_load >= 1.0 or (moderate_now and (near_high_tide or saturated or surge_risk == "alto" or regional_confirm)) or cor_id >= 3:
+    elif trigger_now or hydro_load >= RISK_HIGH_LOAD or (moderate_now and (near_high_tide or saturated or surge_risk == "alto" or regional_confirm)) or cor_id >= 3:
         level = "atencao"
         label = "Atenção · chuva significativa medida"
     elif light_now or model_match or cor_id == 2:
@@ -297,14 +304,17 @@ def evaluate_realtime(
         reasons.append(wind_cur["level_850hpa"]["note"])
     if (propagation or {}).get("active"):
         reasons.append(propagation["summary"])
-    if hydro_avail and hydro_load >= 0.4:
+    if hydro_avail and hydro_risk and hydro_load >= RISK_MODERATE_LOAD:
         hg = hydrology["hydrograph"]
         th = hydrology["tide_hydraulics"]
-        band = hydro_prob.get("prob_band_pct") or [0, 0]
-        reasons.append(
+        text = (
             f"Modelo SCS-CN/Racional: Qp={hg['qp_effective_m3s']:.1f} m³/s vs. cap. foz {th['effective_capacity_m3s']:.1f} m³/s "
-            f"(R={hydro_load:.2f}; P={hydro_prob.get('prob_pct', 0):.1f}% [{band[0]:.0f}–{band[1]:.0f}%])."
+            f"(R={_trunc2(hydro_load):.2f}; risco do modelo {str(hydro_risk.get('risk_label', '')).lower()}, "
+            f"faixa {hydro_risk.get('band_label', '')})."
         )
+        if hydro_risk.get("tide_assumed"):
+            text += " Maré sem dado: considerada alta por precaução."
+        reasons.append(text)
     if neigh.get("summary") and (neigh.get("regional_saturation") or neigh.get("estuarine_confirm") or neigh.get("inea_alert")):
         reasons.append(neigh["summary"])
     if model_match:
