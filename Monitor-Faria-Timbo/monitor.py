@@ -469,6 +469,7 @@ class Dashboard(BaseHTTPRequestHandler):
         artifact = {"/api/mapa": MAP, "/api/bairros": DISTRICTS,
                     "/api/replays-2026": ROOT / "replays-2026.json",
                     "/api/percurso": ROOT / "percurso.json",
+                    "/api/maracana": ROOT / "maracana.json",
                     "/api/guanabara": ROOT / "guanabara.json", "/api/replay": CASE,
                     "/api/avaliacao": ROOT / "avaliacao.json",
                     "/api/referencias": REFS}.get(route)

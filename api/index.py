@@ -15,6 +15,7 @@ ARTIFACTS = {
     "/api/bairros": "bairros.json",
     "/api/replays-2026": "replays-2026.json",
     "/api/percurso": "percurso.json",
+    "/api/maracana": "maracana.json",
     "/api/guanabara": "guanabara.json",
     "/api/replay": "fevereiro-2024.json",
     "/api/avaliacao": "avaliacao.json",

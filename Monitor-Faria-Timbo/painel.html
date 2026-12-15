@@ -90,6 +90,12 @@ dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:#050
 .dialog-content{overflow:auto;padding:14px}.source-summary{color:var(--muted);font-size:14px}.source-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .dialog-content .timeline{margin-top:0}
 @media(max-width:720px){main{height:auto;display:block}.layout{grid-template-areas:"sidebar" "map";grid-template-columns:minmax(0,1fr);gap:10px}.overview{overflow:visible;gap:10px}.map{height:clamp(260px,48dvh,470px)}.map-heading{padding:9px}.tabs{gap:4px}}
+.river-picker{display:flex;gap:7px;align-items:center;font-size:12px;color:var(--muted)}
+.river-profile{grid-area:sidebar;overflow:auto;align-self:start;max-height:100%;padding:15px 17px;font-size:13px;line-height:1.4}
+.river-profile h3{font-size:13px;margin:12px 0 4px}.river-profile p{color:var(--muted)}
+.river-profile ul{padding-left:17px;margin:4px 0;color:var(--muted)}
+.river-profile a{color:#b2e9ed}.river-profile .river-sources{margin-top:9px}
+.river-profile .river-risk{margin-top:12px;padding-top:8px;border-top:1px solid var(--line)}
 </style>
 </head>
 <body>
@@ -97,9 +103,10 @@ dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:#050
   <header>
     <div>
       <div class="eyebrow">Monitor de chuva e alagamentos</div>
-      <h1>Faria–Timbó</h1>
+      <h1 id="panelTitle">Faria–Timbó</h1>
     </div>
     <div class="tabs" aria-label="Visualização">
+      <label class="river-picker">Rio <select id="riverSelect"><option value="faria">Faria–Timbó</option><option value="maracana">Rio Maracanã</option></select></label>
       <button id="live" type="button" aria-pressed="true">Agora</button>
       <button id="history" type="button" aria-pressed="false">Enchentes passadas</button>
       <button id="openSources" type="button">Dados e fontes</button>
@@ -107,7 +114,7 @@ dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:#050
     </div>
   </header>
   <div class="layout">
-    <div class="overview">
+    <div class="overview" id="fariaOverview">
   <section class="card hero normal" id="heroCard" aria-live="polite">
     <div>
       <h2 id="heroTitle">Consultando a chuva na bacia…</h2>
@@ -150,6 +157,23 @@ dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:#050
       <p class="case" id="event" hidden><strong>Ocorrência documentada</strong>Av. Brasil, altura da Fiocruz. O COR registrou bolsão d’água durante o episódio. Horário de início desconhecido.<br><a id="corLink" target="_blank" rel="noopener">Ler boletim do COR ↗</a></p>
     </aside>
     </div>
+    <aside class="card river-profile" id="maracanaProfile" aria-labelledby="maracanaTitle" hidden>
+      <h2 id="maracanaTitle">Da nascente à baía</h2>
+      <h3>Nascente</h3>
+      <p>Junto à Pedra do Conde, na Floresta da Tijuca, no Alto da Boa Vista.</p>
+      <h3>Percurso</h3>
+      <p>Passa pelo Largo da Usina, pela Muda e pela Tijuca. Segue pela Av. Maracanã até o Canal do Mangue, que chega à Baía de Guanabara. Há trechos em galeria. Parte das águas do Rio Joana segue por um desvio próprio para a baía.</p>
+      <h3>Afluentes documentados</h3>
+      <p>São João nas cabeceiras, Agostinho e Cascata na Muda, além do Joana e do Trapicheiros. O mapa mostra os eixos disponíveis na camada municipal.</p>
+      <h3>Alagamentos e trechos críticos</h3>
+      <ul>
+        <li><a href="https://cor.rio/bolsoes-alagamentos/" target="_blank" rel="noopener">Av. Maracanã, altura do Bellini</a> · ponto listado pelo COR.</li>
+        <li><a href="https://cor.rio/ocorrencias-relacionadas-a-chuva-na-cidade-do-rio-de-janeiro/" target="_blank" rel="noopener">Conde de Bonfim com São Francisco Xavier</a> · bolsão registrado na Tijuca.</li>
+        <li><a href="https://www.rio.rj.gov.br/dlstatic/10112/6165511/4162116/pmsb_drenagem_e_manejo_de_aguas_pluviais.pdf#page=46" target="_blank" rel="noopener">Entorno da Rua Uruguai e trecho do estádio até o Rio Joana</a> · áreas críticas no plano municipal.</li>
+      </ul>
+      <p class="river-sources"><a href="https://fundacaorioaguas.prefeitura.rio/wp-content/uploads/sites/48/2022/05/Arte_Livro_Rios_do_Rio_28x28CM_Fechado_Final_Atualizado_Abr_2021_final.pdf#page=98" target="_blank" rel="noopener">Rio-Águas · Rios de Janeiro</a> · <a href="https://prefeitura.rio/fundacao-rio-aguas/prefeitura-lanca-segunda-fase-das-obras-contra-enchentes-na-grande-tijuca/" target="_blank" rel="noopener">Obras de drenagem</a></p>
+      <p class="river-risk"><strong>Risco de cheia sem estimativa.</strong> Os registros acima são históricos.</p>
+    </aside>
     <section class="card map-card" aria-labelledby="mapTitle">
       <div class="map-heading">
         <h2 id="mapTitle">Mapa do bairro e dos rios</h2>
@@ -174,7 +198,7 @@ dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:#050
         <div class="zoom"><button id="zoomIn" aria-label="Aproximar">+</button><button id="zoomOut" aria-label="Afastar">−</button></div>
         <div class="map-note"><span id="streetsStatus" role="status"></span><a id="hydroLink" href="https://pgeo3.rio.rj.gov.br/arcgis/rest/services/Meio_Ambiente/Hidrografia/MapServer/0" target="_blank" rel="noopener">Hidrografia · Rio-Águas</a> · <a href="https://pgeo3.rio.rj.gov.br/arcgis/rest/services/Censo/Limites_administrativos_Censo_2022/MapServer/2" target="_blank" rel="noopener">Bairros · IPP</a><span id="ibge" hidden> · <a href="https://www.ibge.gov.br/geociencias/organizacao-do-territorio/malhas-territoriais.html" target="_blank" rel="noopener">Malhas · IBGE</a></span><span id="osm" hidden> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></span></div>
       </div>
-      <div class="legend">
+      <div class="legend" id="fariaLegend">
         <button id="focusReach" type="button" aria-pressed="false"><i class="map-reach-key" aria-hidden="true"></i>Ver trecho da estimativa</button>
         <span id="jacareKey" hidden><i class="map-jacare-key" aria-hidden="true"></i>Rio Jacaré · ligação entre os canais</span>
         <span><i class="map-river-key" aria-hidden="true"></i>Outros rios e canais</span>
@@ -183,6 +207,11 @@ dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:#050
         <span id="stationKey" hidden><i class="dot" style="background:#a6da92"></i>Medidores de chuva</span>
         <span id="eventKey" hidden><i class="dot event-dot"></i>Ocorrência registrada</span>
         <button id="routeKey" type="button" hidden>Sobre o caminho da água</button>
+      </div>
+      <div class="legend" id="maracanaLegend" hidden>
+        <span><i class="map-river-key"></i>Rio Maracanã</span><span><i class="map-jacare-key"></i>Afluentes e canais</span>
+        <span><i class="map-covered-key"></i>Trechos cobertos</span><span><i class="dot event-dot"></i>Ponto histórico aproximado</span>
+        <span id="maracanaMapStatus" role="status"></span>
       </div>
     </section>
   </div>
@@ -361,6 +390,7 @@ const staticCanvas = document.createElement("canvas"), staticCtx = staticCanvas.
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 const view = {x:0,y:0,z:13,width:0,height:0};
 const state = {
+  river:"faria",
   mode:"live",modeLocked:false,selected:"manguinhos",selectedStation:null,selectedHeadwater:null,hour:21,
   points:[],lines:[],districts:[],headwaters:[],headwaterByCode:{},showDistricts:true,
   animate:!reduce.matches,showStations:false,streets:false,notifyEnabled:false,lastNotifiedLevel:null,
@@ -410,7 +440,21 @@ function routeMode(active){
   el("jacareKey").hidden=true;
   view.route=active;el("route").setAttribute("aria-pressed",String(active));el("routeInfo").hidden=!active;el("routeKey").hidden=!active;
 }
+function fitMaracana(){
+  const points=state.maracana?.rivers.flatMap(river=>river.coordinates)||[];
+  if(!points.length)return;
+  const [west,south,east,north]=points.reduce(([w,s,e,n],[lon,lat])=>
+    [Math.min(w,lon),Math.min(s,lat),Math.max(e,lon),Math.max(n,lat)],
+    [Infinity,Infinity,-Infinity,-Infinity]);
+  let level=14;
+  for(;level>11;level--){
+    const [left,top]=world(west,north,level),[right,bottom]=world(east,south,level);
+    if(right-left<=view.width-110 && bottom-top<=view.height-84)break;
+  }
+  center((west+east)/2,(south+north)/2,level);
+}
 function fit(full) {
+  if(state.river==="maracana"){fitMaracana();return;}
   routeMode(false);
   view.full=full;view.bay=false;el("bay").setAttribute("aria-pressed","false");el("ibge").hidden=true;
   const zoomLevel=view.width<710 || view.height<360?12:13;
@@ -691,9 +735,56 @@ function drawRiverFlow(now){
     }
   }
 }
+const maracanaLabels={
+  "001638":"Rio Maracanã","001656":"Rio Trapicheiros","001665":"Rio Joana",
+  "001584":"Canal do Mangue","005949":"Desvio do Joana"
+};
+function drawMaracana(w,h){
+  ctx.clearRect(0,0,w,h);
+  ctx.lineCap="round";ctx.lineJoin="round";
+  drawDistricts(ctx,w,h);
+  const rivers=state.maracana?.rivers||[];
+  const paths=rivers.map(river=>({river,points:river.coordinates.map(screen)}));
+  for(const main of [false,true]){
+    const group=paths.filter(({river})=>(river.code==="001638")===main);
+    for(const {points} of group)stroke(points,main?"#50d9df38":"#0a1927",main?8:5);
+    for(const {river,points} of group){
+      const color=main?"#65e1e5":"#a9d6ff";
+      if(river.covered)stroke(points,main?"#386b7b":"#405e80",main?3:2);
+      stroke(points,color,main?3:2,river.covered?[3,5]:[]);
+    }
+  }
+  const boxes=[];
+  function place(name,x,y,color){
+    ctx.font="600 12px system-ui";
+    const width=ctx.measureText(name).width;
+    for(const [left,top] of [[x+8,y-9],[x-width-8,y-9],[x-width/2,y+22]]){
+      const box=[left-2,top-13,left+width+2,top+4];
+      if(box[0]<6||box[1]<8||box[2]>w-9||box[3]>h-27||
+         boxes.some(([a,b,c,d])=>box[0]<c&&box[2]>a&&box[1]<d&&box[3]>b))continue;
+      boxes.push(box);label(name,left,top,color);return;
+    }
+  }
+  if(!rivers.length)return;
+  const markers=[
+    [[-43.270732,-22.954566],"Cabeceira cartografada","#c0e184"],
+    [[-43.22783,-22.91344],"Altura do Bellini","#ffc481"]
+  ];
+  for(const [point,name,color] of markers){
+    const [x,y]=screen(point);
+    dot(x,y,8,"#091520");dot(x,y,4,color);place(name,x,y,color);
+  }
+  for(const [code,name] of Object.entries(maracanaLabels)){
+    const line=paths.filter(({river})=>river.code===code&&!river.covered)
+      .reduce((longest,path)=>path.points.length>(longest?.points.length||0)?path:longest,null);
+    if(line)place(name,...line.points[Math.floor(line.points.length/2)],"#e0f6ff");
+  }
+}
+
 function draw(now){
   const {width:w,height:h}=view;
   if(!w||!h)return;
+  if(state.river==="maracana"){drawMaracana(w,h);return;}
   ensureStaticLayer();
   ctx.clearRect(0,0,w,h);
   ctx.drawImage(staticCanvas,0,0,w,h);
@@ -872,6 +963,7 @@ function updateDailyForecast(past, point){
 }
 
 function update(){
+  if(state.river==="maracana"){draw(performance.now());return;}
   const point=state.points.find(point=>point[0]===state.selected);
   if(point){
     el("points").value=point[0];
@@ -1421,9 +1513,41 @@ new ResizeObserver(()=>{
   ctx.setTransform(ratio,0,0,ratio,0,0);
   view.width=rect.width;view.height=rect.height;
   invalidateStatic();
-  if(!view.x)fit(true);else redraw();
+  if(!view.x||state.river==="maracana")fit(true);else redraw();
 }).observe(canvas);
-el("extent").onclick=()=>fit(!view.full);
+el("riverSelect").onchange=event=>{
+  state.river=event.target.value;
+  const maracana=state.river==="maracana";
+  stop();
+  for(const id of ["fariaOverview","fariaLegend","live","history","openSources","notifyBtn","route","bay","stations","motion"]){
+    el(id).hidden=maracana;
+  }
+  for(const id of ["maracanaProfile","maracanaLegend"])el(id).hidden=!maracana;
+  el("panelTitle").textContent=maracana?"Rio Maracanã":"Faria–Timbó";
+  el("mapTitle").textContent=maracana?"Mapa do Rio Maracanã":"Mapa do bairro e dos rios";
+  canvas.setAttribute("aria-label",maracana?"Mapa do Rio Maracanã, da cabeceira ao Canal do Mangue. Veja as fontes e os locais na ficha do rio.":"Mapa dos rios, estações e pontos de chuva.");
+  if(maracana){
+    routeMode(false);view.bay=false;el("ibge").hidden=true;
+    el("extent").textContent="Ver percurso completo";
+    if(!state.maracana)loadMaracana();
+  }
+  fit(true);update();
+};
+async function loadMaracana(){
+  const status=el("maracanaMapStatus");
+  status.textContent="Carregando mapa…";
+  try{
+    state.maracana=await json("/api/maracana");
+    status.textContent="";
+    if(state.river==="maracana")fitMaracana();
+  }catch{
+    status.textContent="Mapa indisponível. Use “Ver percurso completo” para tentar novamente.";
+  }
+}
+el("extent").onclick=()=>{
+  if(state.river==="maracana"&&!state.maracana){loadMaracana();return;}
+  fit(!view.full);
+};
 el("focusReach").onclick=()=>{
   const coords=state.lines.filter(line=>reachCodes.has(line.cod)).flatMap(line=>line.coords);
   if(!coords.length)return;
@@ -1479,6 +1603,7 @@ let start;
 canvas.onpointerdown=e=>{start=[e.offsetX,e.offsetY,view.x,view.y];canvas.setPointerCapture(e.pointerId);};
 canvas.onpointermove=e=>{if(start){view.x=start[2]+start[0]-e.offsetX;view.y=start[3]+start[1]-e.offsetY;invalidateStatic();redraw();}};
 canvas.onpointerup=e=>{
+  if(state.river==="maracana"){start=null;return;}
   if(start && Math.hypot(e.offsetX-start[0],e.offsetY-start[1])<5){
     const info=el("mapFeature"), px=e.offsetX, py=e.offsetY;
     const foundSt=state.stationHit?.slice().reverse().find(([x,y])=>Math.hypot(px-x,py-y)<13);
@@ -1557,7 +1682,7 @@ el("play").onclick=()=>{
   el("play").textContent="Pausar";
   timer=setInterval(()=>{state.hour++;update();if(state.hour===24)stop();},650);
 };
-function animate(now){if(state.animate && !document.hidden)draw(now);requestAnimationFrame(animate);}
+function animate(now){if(state.river==="faria" && state.animate && !document.hidden)draw(now);requestAnimationFrame(animate);}
 requestAnimationFrame(animate);
 bindEvidenceControls();
 Promise.allSettled([json("/api/mapa").then(prepareLines),
