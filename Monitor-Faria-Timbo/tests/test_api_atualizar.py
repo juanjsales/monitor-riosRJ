@@ -35,8 +35,10 @@ def runs(status="completed", ago=1000, conclusion="success"):
     return Response(json.dumps(data).encode())
 
 
-def call(method="POST", origin="https://painel.example", host="painel.example", path="/api/atualizar", forwarded=None):
+def call(method="POST", origin="https://painel.example", host="painel.example", path="/api/atualizar", forwarded=None, extra=None):
     environ = {"REQUEST_METHOD": method, "PATH_INFO": path, "HTTP_HOST": host}
+    if extra:
+        environ.update(extra)
     if origin is not None:
         environ["HTTP_ORIGIN"] = origin
     if forwarded:
@@ -169,6 +171,50 @@ class AtualizarTest(unittest.TestCase):
         self.assertTrue(out["status"].startswith("502"))
         self.assertNotIn(b"abc", out["body"])
         self.assertEqual(self.json(out)["codigo"], "github")
+
+    def test_coletar_dispara_sem_origem(self):
+        for method in ("GET", "POST"):
+            index._last_refresh = None
+            out, fake = self.run_with(runs(ago=1000), Response(), method=method, origin=None, path="/api/coletar")
+            self.assertTrue(out["status"].startswith("202"), method)
+            self.assertEqual(self.json(out)["codigo"], "iniciada")
+            self.assertEqual(fake.call_count, 2)
+
+    def test_coletar_metodo(self):
+        out, fake = self.run_with(method="DELETE", origin=None, path="/api/coletar")
+        self.assertTrue(out["status"].startswith("405"))
+        fake.assert_not_called()
+
+    def test_coletar_com_segredo(self):
+        with mock.patch.dict(os.environ, {"CRON_SECRET": "segredo-cron"}):
+            out, fake = self.run_with(method="POST", origin=None, path="/api/coletar")
+            self.assertTrue(out["status"].startswith("403"))
+            self.assertEqual(self.json(out)["codigo"], "segredo")
+            fake.assert_not_called()
+            for extra in ({"HTTP_X_CRON_SECRET": "segredo-cron"},
+                          {"HTTP_AUTHORIZATION": "Bearer segredo-cron"}):
+                index._last_refresh = None
+                out, fake = self.run_with(runs(ago=1000), Response(), method="POST",
+                                          origin=None, path="/api/coletar", extra=extra)
+                self.assertTrue(out["status"].startswith("202"), extra)
+                self.assertEqual(fake.call_count, 2)
+
+    def test_estado_velho_dispara_coleta(self):
+        estado = json.dumps({"live": {"captured": iso(3600)}}).encode()
+        with mock.patch.object(index, "published_revision", return_value="abc"), \
+                mock.patch.object(index, "urlopen", side_effect=[Response(estado), runs(ago=1000), Response()]) as fake:
+            out = call(method="GET", path="/api/estado")
+        self.assertTrue(out["status"].startswith("200"))
+        self.assertEqual(out["body"], estado)
+        self.assertEqual(fake.call_count, 3)
+
+    def test_estado_novo_nao_dispara(self):
+        estado = json.dumps({"live": {"captured": iso(60)}}).encode()
+        with mock.patch.object(index, "published_revision", return_value="abc"), \
+                mock.patch.object(index, "urlopen", side_effect=[Response(estado)]) as fake:
+            out = call(method="GET", path="/api/estado")
+        self.assertTrue(out["status"].startswith("200"))
+        self.assertEqual(fake.call_count, 1)
 
     def test_regressao_rotas(self):
         with mock.patch.object(index, "published_revision", return_value="abc"), \

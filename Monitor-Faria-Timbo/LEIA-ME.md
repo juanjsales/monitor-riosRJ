@@ -20,9 +20,17 @@ O coletor também consulta o Cemaden a cada 10 minutos enquanto o Alerta Rio fun
 
 ## Painel publicado
 
-O [painel na Vercel](https://monitor-faria-timbo.vercel.app/) consulta os dados publicados pelo [coletor no GitHub Actions](https://github.com/juanjsales/monitor-riosRJ/actions/workflows/coletar-chuva.yml). A coleta fica agendada a cada cinco minutos e também pode ser disparada pelo botão **Run workflow**. O GitHub pode atrasar a execução. A tela mostra o horário da última coleta aceita.
+O [painel na Vercel](https://monitor-riosrj.vercel.app/) consulta os dados publicados pelo [coletor no GitHub Actions](https://github.com/juanjsales/monitor-riosRJ/actions/workflows/coletar-chuva.yml). A tela mostra o horário da última coleta aceita.
 
-O botão **Atualizar** do painel publicado pede ao GitHub Actions uma nova coleta. Ela costuma levar de 1 a 3 minutos, e o intervalo mínimo entre coletas é de 5 minutos. Para ativá-lo, crie um token fine-grained restrito a este repositório, com a permissão **Actions: Read and write**, salve-o na Vercel como `GITHUB_TOKEN` (Production) e faça um novo deploy. Sem o token, o botão avisa que a atualização sob demanda não está configurada e a coleta agendada continua normalmente. Renove o token antes de expirar. O botão fica oculto no painel local.
+**Relógio da coleta.** O agendamento do GitHub Actions (`schedule`) não serve como relógio de 5 minutos: na prática ele descarta a maioria das execuções e já deixou intervalos de 6 a 10 horas (conferido em 17/12/2026). Ele fica só como reserva. Quem dispara a coleta de verdade, sempre via `POST /api/coletar` na Vercel, que pede o `workflow_dispatch` ao GitHub:
+
+1. **Relógio externo de 5 em 5 minutos** (ex.: cron-job.org, gratuito): `POST https://monitor-riosrj.vercel.app/api/coletar`, com o cabeçalho `X-Cron-Secret: <CRON_SECRET>` quando essa variável estiver definida na Vercel.
+2. **Heartbeat da Vercel** (`schedules` no `vercel.json`): a cada 15 minutos, o máximo do plano Hobby, chama a mesma rota.
+3. **Autocorreção**: o painel consulta `/api/estado` a cada minuto; se o estado publicado tiver mais de 6 minutos, a própria API dispara uma coleta. Painel aberto nunca fica velho, mesmo se todos os relógios falharem.
+
+O intervalo mínimo entre coletas é de 5 minutos (cooldown na API, vale para todos os disparos). Para tudo isso funcionar, crie um token fine-grained restrito a este repositório, com a permissão **Actions: Read and write**, salve-o na Vercel como `GITHUB_TOKEN` (Production) e faça um novo deploy. Sem o token, nenhum disparo sob demanda funciona e sobra só o agendamento falho do GitHub. Renove o token antes de expirar.
+
+O botão **Atualizar** do painel publicado pede a mesma coleta sob demanda, que costuma levar de 1 a 3 minutos. O botão fica oculto no painel local.
 
 A branch `dados-monitor` guarda a base SQLite compactada, o estado mais recente e a avaliação histórica. O coletor restaura a base, acrescenta as leituras e publica os três arquivos em uma única atualização. A Vercel lê os dois JSONs sem executar o coletor.
 
