@@ -7,6 +7,7 @@ from pathlib import Path
 import shutil
 import sqlite3
 
+import calibracao
 import monitor
 
 
@@ -29,6 +30,7 @@ def main():
         row = database.execute("SELECT payload FROM coletas ORDER BY captured DESC LIMIT 1").fetchone()
         count = database.execute("SELECT COUNT(*) FROM previos").fetchone()[0]
         study = monitor.evaluate_measured(database, monitor.ROOT)
+        calibration = calibracao.summary(database)
         # O painel hospedado usa somente o estado mais recente. Leituras, eventos
         # históricos e pré-avisos permanecem na base para as próximas coletas.
         with database:
@@ -41,6 +43,7 @@ def main():
         "points": monitor.POINTS, "live": monitor._enrich_live_payload(json.loads(row[0])),
         "error": None, "cor": monitor.COR, "hydro": monitor.HYDRO,
         "silent_count": count, "default_mode": "live", "interval_seconds": 300,
+        "calibracao": calibration,
     }
     for name, payload in (("estado", state), ("avaliacao-medida", study)):
         (args.output / f"{name}.json").write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
