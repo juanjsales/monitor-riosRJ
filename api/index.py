@@ -1,8 +1,13 @@
 """Vercel API. The scheduled collector publishes the data on GitHub.
 
-Every route is read-only except POST /api/atualizar, which asks GitHub Actions
-to run the collection workflow on demand (needs the GITHUB_TOKEN variable).
+Every route is read-only except POST /api/atualizar (panel button) and
+/api/coletar (external clock / Vercel Schedule heartbeat), which ask GitHub
+Actions to run the collection workflow on demand (needs the GITHUB_TOKEN
+variable). GET /api/estado also dispatches a collection when the published
+state is stale, so an open panel heals itself even if every clock fails:
+GitHub's own schedule is only a backup, it drops most */5 runs in practice.
 """
+import hmac
 import http.client
 import json
 import os
@@ -32,6 +37,7 @@ ARTIFACTS = {
 WORKFLOW_URL = f"https://api.github.com/repos/{REPOSITORY}/actions/workflows/coletar-chuva.yml"
 REFRESH_COOLDOWN = 300
 REFRESH_CACHE_SECONDS = 15
+STALE_AFTER_SECONDS = 360
 _cached_head = ("", 0.0)
 _last_refresh = None
 
@@ -66,7 +72,6 @@ def _parse_time(value):
 
 def handle_refresh(environ):
     """Return (status, body, extra headers) for /api/atualizar."""
-    global _last_refresh
     if environ.get("REQUEST_METHOD", "GET") != "POST":
         return _reply("405 Method Not Allowed", {"codigo": "metodo", "error": "Use POST"}, [("Allow", "POST")])
     try:
@@ -75,6 +80,47 @@ def handle_refresh(environ):
         origin_host = ""
     if not origin_host or origin_host not in (environ.get("HTTP_HOST"), environ.get("HTTP_X_FORWARDED_HOST")):
         return _reply("403 Forbidden", {"codigo": "origem", "error": "Origem nao permitida"})
+    return _dispatch_collection()
+
+
+def handle_coletar(environ):
+    """Return (status, body, extra headers) for /api/coletar.
+
+    Lightweight trigger for an external 5-minute clock (cron-job.org) and the
+    Vercel Schedule heartbeat. When CRON_SECRET is set, the caller must send
+    it as a Bearer token or X-Cron-Secret header; without it, the 5-minute
+    cooldown in _dispatch_collection is the only guard, same as the button.
+    """
+    if environ.get("REQUEST_METHOD", "GET") not in ("GET", "POST"):
+        return _reply("405 Method Not Allowed", {"codigo": "metodo", "error": "Use GET ou POST"}, [("Allow", "GET, POST")])
+    secret = os.environ.get("CRON_SECRET", "").strip()
+    if secret:
+        sent = environ.get("HTTP_X_CRON_SECRET", "")
+        authorization = environ.get("HTTP_AUTHORIZATION", "")
+        if authorization.startswith("Bearer "):
+            sent = authorization[len("Bearer "):]
+        if not hmac.compare_digest(sent, secret):
+            return _reply("403 Forbidden", {"codigo": "segredo", "error": "Segredo invalido"})
+    return _dispatch_collection()
+
+
+def _maybe_dispatch_if_stale(body):
+    """Dispatch a collection when the published state is too old.
+
+    The panel polls /api/estado every minute, so a stale state heals itself
+    within a minute of someone opening it, whatever happened to the clocks.
+    """
+    try:
+        captured = json.loads(body)["live"]["captured"]
+        age = (datetime.now(timezone.utc) - _parse_time(captured)).total_seconds()
+    except (ValueError, KeyError, TypeError):
+        return
+    if age > STALE_AFTER_SECONDS:
+        _dispatch_collection()
+
+
+def _dispatch_collection():
+    global _last_refresh
     token = os.environ.get("GITHUB_TOKEN", "").strip()
     if not token:
         return _reply("503 Service Unavailable", {"codigo": "nao_configurado", "error": "Atualizacao sob demanda nao configurada"})
@@ -128,8 +174,9 @@ def handle_refresh(environ):
 
 def app(environ, start_response):
     path = environ.get("PATH_INFO", "/")
-    if path == "/api/atualizar":
-        status, body, extra = handle_refresh(environ)
+    if path in ("/api/atualizar", "/api/coletar"):
+        handler = handle_refresh if path == "/api/atualizar" else handle_coletar
+        status, body, extra = handler(environ)
         start_response(status, [
             ("Content-Type", "application/json; charset=utf-8"),
             ("Cache-Control", "no-store"),
@@ -145,6 +192,8 @@ def app(environ, start_response):
             revision = published_revision()
             with urlopen(f"{PUBLISHED}/{revision}/{LIVE[path]}", timeout=6) as upstream:
                 body = upstream.read()
+            if path == "/api/estado":
+                _maybe_dispatch_if_stale(body)
         except (URLError, OSError):
             status, cache, body = "503 Service Unavailable", "no-store", b'{"error":"Coleta indisponivel"}'
     elif path in ARTIFACTS:
