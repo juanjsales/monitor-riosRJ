@@ -135,6 +135,35 @@ def _episode_id(inicio):
     return inicio.replace("-", "").replace(":", "")[:15]
 
 
+HISTORICAL_EPISODES = (
+    # Reconstruídos de boletins (RESULTADOS.md); os limiares do modelo foram
+    # conferidos nestes casos, então eles ficam fora da matriz de calibração.
+    ("hist-20260209", "2026-02-09T13:00:00-03:00", "2026-02-10T01:00:00-03:00",
+     0, "muito_alto", 5.372, 18.0, 42.0, 75.0, 159.0, 0.97, 3, 1,
+     "alagou", None,
+     "Balanço do COR e Voz das Comunidades (transbordamento já relatado às 20h10; "
+     "hora de início não publicada)",
+     "Manguinhos, Rua Leopoldo Bulhões. Entradas reconstruídas de boletins; "
+     "fora da matriz de calibração.", None),
+    ("hist-20261107", "2026-11-07T15:00:00-03:00", "2026-11-07T16:00:00-03:00",
+     0, "muito_alto", 1.341, 10.0, 31.3, 34.2, 25.0, 0.75, 2, 1,
+     "alagou", None,
+     "Alerta Rio via O Dia (28,4 mm em Piedade e 34,2 mm no Grande Méier das "
+     "15h às 16h) e balanço do COR; relato de morador de transbordamento",
+     "Faria–Timbó. Entradas reconstruídas de boletins; fora da matriz de "
+     "calibração.", None),
+)
+
+
+def seed_historical(connection):
+    ensure_tables(connection)
+    connection.executemany(
+        "INSERT OR IGNORE INTO episodios_calibracao "
+        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        HISTORICAL_EPISODES,
+    )
+
+
 def rebuild_episodes(connection):
     """Segmenta episódios das amostras, preservando rótulos já dados."""
     ensure_tables(connection)
@@ -156,7 +185,8 @@ def rebuild_episodes(connection):
             groups[-1].append((moment, row))
         else:
             groups.append([(moment, row)])
-    connection.execute("DELETE FROM episodios_calibracao")
+    connection.execute(
+        "DELETE FROM episodios_calibracao WHERE id NOT LIKE 'hist-%'")
     for group in groups:
         samples = [row for _, row in group]
         inicio, fim = samples[0]["captured"], samples[-1]["captured"]
@@ -179,6 +209,7 @@ def rebuild_episodes(connection):
                 label.get("rotulado_em"),
             ),
         )
+    seed_historical(connection)
     connection.row_factory = None
     return len(groups)
 
@@ -206,6 +237,8 @@ def summary(connection):
     episodes = [dict(r) for r in connection.execute(
         "SELECT * FROM episodios_calibracao ORDER BY inicio")]
     connection.row_factory = None
+    historical = [e for e in episodes if e["id"].startswith("hist-")]
+    episodes = [e for e in episodes if not e["id"].startswith("hist-")]
     labeled = [e for e in episodes if e["resultado"]]
     matrix = {"acerto": 0, "falso_alarme": 0, "perdido": 0, "correto_sem_alerta": 0}
     lead_minutes = []
@@ -229,6 +262,7 @@ def summary(connection):
         "desde": first,
         "amostras_sem_fonte": unavailable or 0,
         "episodios": len(episodes),
+        "episodios_historicos_reconstruidos": len(historical),
         "episodios_rotulados": len(labeled),
         "episodios_aguardando_rotulo": len(episodes) - len(labeled),
         "matriz_classe_alto_ou_acima": matrix if labeled else None,
