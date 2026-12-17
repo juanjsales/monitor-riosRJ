@@ -111,7 +111,7 @@ class AtualizarTest(unittest.TestCase):
             body = self.json(out)
             self.assertEqual(body["codigo"], "aguarde")
             self.assertEqual(out["headers"]["Retry-After"], str(body["aguarde_segundos"]))
-            self.assertIn(body["aguarde_segundos"], range(198, 201))
+            self.assertIn(body["aguarde_segundos"], range(138, 141))
             self.assertEqual(fake.call_count, 1)
 
     def test_dispara(self):
