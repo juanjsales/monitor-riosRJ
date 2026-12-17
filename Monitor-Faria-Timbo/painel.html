@@ -96,6 +96,58 @@ dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:#050
 .river-profile ul{padding-left:17px;margin:4px 0;color:var(--muted)}
 .river-profile a{color:#b2e9ed}.river-profile .river-sources{margin-top:9px}
 .river-profile .river-risk{margin-top:12px;padding-top:8px;border-top:1px solid var(--line)}
+
+/* Dashboard do monitor */
+main{height:auto;display:block}
+.layout{grid-template-areas:"sidebar map";min-height:560px}
+main .overview{overflow:visible}
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin:0 0 12px}
+@media(max-width:1100px){.kpis{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:600px){.kpis{grid-template-columns:repeat(2,1fr)}}
+.kpi{background:linear-gradient(160deg,#122636,#0d1a28);border:1px solid var(--line);border-radius:14px;padding:12px 14px;min-width:0}
+.kpi small{display:block;text-transform:uppercase;letter-spacing:.1em;font-size:10.5px;color:var(--muted);font-weight:700}
+.kpi b{display:block;font-size:clamp(17px,1.7vw,22px);margin:4px 0 2px;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi span{font-size:11.5px;color:var(--muted);line-height:1.35;display:block}
+.kpi.risk-baixo b{color:#47c982}.kpi.risk-moderado b{color:#ffd166}.kpi.risk-alto b{color:#ff8f4c}.kpi.risk-muito_alto b{color:#ff5964}
+.kpi .src-ok{color:#8ee8b5}.kpi .src-bad{color:#ff9aa4}
+.dash{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:14px}
+.dash .wide{grid-column:span 3}.dash .span2{grid-column:span 2}
+@media(max-width:980px){.dash{grid-template-columns:1fr}.dash .wide,.dash .span2{grid-column:auto}}
+.dash .card{padding:16px 18px}
+.dash h2{font-size:19px;margin-bottom:4px}
+.dash .sub{color:var(--muted);font-size:12.5px;margin-bottom:12px;line-height:1.45}
+.bar-row{display:grid;grid-template-columns:118px minmax(0,1fr) 74px;gap:10px;align-items:center;margin:7px 0;font-size:12.5px}
+.bar-row .bar{height:12px;background:#0a141e;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.bar-row .bar i{display:block;height:100%;background:linear-gradient(90deg,#35b6ff,#57eadc);border-radius:6px;min-width:0}
+.bar-row .val{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+.src-list{display:grid;gap:8px}
+.src-item{display:flex;justify-content:space-between;gap:10px;align-items:center;background:#0a141e;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:12.5px}
+.src-item strong{display:block;font-size:13px}.src-item span{color:var(--muted);font-size:11.5px}
+.src-badge{flex:0 0 auto;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700;border:1px solid var(--line)}
+.src-badge.ok{color:#8ee8b5;border-color:#2c7a57}.src-badge.bad{color:#ff9aa4;border-color:#a12c38}.src-badge.mid{color:#ffd98e;border-color:#8a6b24}
+.cal-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
+@media(max-width:600px){.cal-grid{grid-template-columns:repeat(2,1fr)}}
+.cal-grid div{background:#0a141e;border:1px solid var(--line);border-radius:10px;padding:9px;text-align:center}
+.cal-grid b{display:block;font-size:19px}.cal-grid small{color:var(--muted);font-size:11px}
+.flow{display:grid;gap:0;max-width:860px;margin:0 auto}
+.flow-duo{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:640px){.flow-duo{grid-template-columns:1fr}}
+.flow-step{background:#0a141e;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.flow-step .tag{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--water);font-weight:750}
+.flow-step h3{margin:4px 0 6px;font-size:16px}
+.flow-step p{color:var(--muted);font-size:13px;line-height:1.55}
+.flow-step .ref{margin-top:9px;padding-top:9px;border-top:1px dashed var(--line);font-size:11.5px;color:var(--muted);line-height:1.5}
+.flow-step .ref b{color:var(--text)}
+.flow-arrow{text-align:center;color:#00c2a8;font-size:18px;line-height:1;padding:7px 0}
+.flow-classes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:11px}
+.flow-cls{border-radius:10px;padding:9px 4px;text-align:center;font-weight:700;font-size:12.5px;color:#04101f}
+.flow-cls small{display:block;font-weight:400;font-size:10.5px;color:#04101f}
+.flow-warn{border:1px solid #8a6b24;border-radius:14px;padding:14px 16px;margin-top:16px;background:#1c1608}
+.flow-warn h3{color:#ffd166;margin:0 0 6px;font-size:15px}
+.flow-warn p{color:#e8d9b0;font-size:13px;line-height:1.55}
+.refs-list{margin:8px 0 0;padding-left:18px;color:var(--muted);font-size:12.5px;line-height:1.55}
+.refs-list li{margin-bottom:7px}
+.wave{height:4px;border-radius:4px;background:linear-gradient(90deg,#00c2a8,#35b6ff,#00c2a8);margin:10px 0 14px}
 </style>
 </head>
 <body>
@@ -115,6 +167,15 @@ dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:#050
       <button id="notifyBtn" type="button" aria-pressed="false" title="Ativar avisos no navegador quando houver risco">Ativar avisos</button>
     </div>
   </header>
+
+  <section class="kpis" id="kpis" aria-label="Indicadores do monitor">
+    <div class="kpi" id="kpiRisk"><small>Risco de cheia agora</small><b id="kpiRiskValue">—</b><span id="kpiRiskNote">Aguardando coleta</span></div>
+    <div class="kpi"><small>Chuva na bacia · 1 h</small><b id="kpiRain">—</b><span id="kpiRainNote">Alerta Rio, estações da bacia</span></div>
+    <div class="kpi"><small>Maré em Ilha Fiscal</small><b id="kpiTide">—</b><span id="kpiTideNote">Tábua da Marinha, previsão</span></div>
+    <div class="kpi"><small>Estágio da cidade</small><b id="kpiCor">—</b><span id="kpiCorNote">COR Rio, decisão da Prefeitura</span></div>
+    <div class="kpi"><small>Fonte principal</small><b id="kpiSource">—</b><span id="kpiSourceNote">Alerta Rio</span></div>
+    <div class="kpi"><small>Última coleta</small><b id="kpiCaptured">—</b><span id="kpiCapturedNote">Coleta a cada 5 minutos</span></div>
+  </section>
   <div class="layout">
     <div class="overview" id="fariaOverview">
   <section class="card hero normal" id="heroCard" aria-live="polite">
@@ -225,6 +286,79 @@ dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:#050
       </div>
     </section>
   </div>
+
+  <section class="dash" id="dashboard" aria-label="Painel de dados do monitor">
+    <div class="card span2">
+      <h2>Chuva medida nas estações</h2>
+      <p class="sub" id="stationsSub">Acumulado da última hora nas estações do Alerta Rio usadas no cálculo da bacia. Fonte: Sistema Alerta Rio, Prefeitura do Rio.</p>
+      <div id="stationBars"><p class="muted">Aguardando leitura das estações.</p></div>
+    </div>
+    <div class="card">
+      <h2>Fontes agora</h2>
+      <p class="sub">Quem está respondendo nesta coleta. Fonte fora do ar aparece aqui, sem disfarce.</p>
+      <div class="src-list" id="sourceList"><p class="muted">Aguardando coleta.</p></div>
+    </div>
+    <div class="card span2">
+      <h2>Calibração do risco</h2>
+      <p class="sub">Cada coleta vira uma amostra guardada sem prazo de validade. Quando um episódio de chuva forte acontece, o desfecho real, alagou ou não alagou, é rotulado com fonte e hora. Com episódios suficientes, a classe qualitativa ganha estatística de acerto, falso alarme e antecedência.</p>
+      <div class="cal-grid">
+        <div><b id="calSamples">—</b><small>amostras guardadas</small></div>
+        <div><b id="calEpisodes">—</b><small>episódios detectados</small></div>
+        <div><b id="calLabeled">—</b><small>episódios rotulados</small></div>
+        <div><b id="calWaiting">—</b><small>aguardando rótulo</small></div>
+      </div>
+      <p class="muted" id="calNote" style="font-size:12.5px;line-height:1.5">Aguardando o registro de calibração.</p>
+    </div>
+    <div class="card">
+      <h2>Episódios históricos</h2>
+      <p class="sub">As duas enchentes de 2026 já estão no registro como referência de magnitude, reconstruídas dos boletins oficiais.</p>
+      <div class="src-list">
+        <div class="src-item"><div><strong>9 de fevereiro de 2026</strong><span>Manguinhos, Rua Leopoldo Bulhões. Classe muito alto, carga 5,37.</span></div><span class="src-badge bad">alagou</span></div>
+        <div class="src-item"><div><strong>7 de novembro de 2026</strong><span>Faria–Timbó, 34,2 mm no Grande Méier em 1 h. Classe muito alto, carga 1,34.</span></div><span class="src-badge bad">alagou</span></div>
+      </div>
+      <p class="muted" style="font-size:11.5px;margin-top:10px;line-height:1.5">Não entram na matriz de acerto: os limiares foram conferidos nesses casos e a hora exata do início do alagamento não foi publicada.</p>
+    </div>
+    <div class="card wide" id="comoFunciona">
+      <h2>Como o monitor estima o risco de cheia</h2>
+      <div class="wave"></div>
+      <p class="sub" style="max-width:860px;margin-left:auto;margin-right:auto">Pensa numa banheira: entra água da chuva, o ralo tem um tamanho, e a maré pode tampar a saída. O monitor faz essa conta a cada 5 minutos, sempre dizendo de onde veio cada dado e qual modelo fez cada conta.</p>
+      <div class="flow">
+        <div class="flow-duo">
+          <div class="flow-step"><div class="tag">Entrada principal</div><h3>Chuva medida</h3><p>Pluviômetros medem a chuva real que já caiu na bacia, de 5 em 5 minutos. É o dado mais confiável e o que dispara o risco principal.</p><div class="ref"><b>Fonte:</b> Sistema Alerta Rio, da Prefeitura. Estações de Piedade, Grande Méier, Madureira, Irajá, Penha, Ilha do Governador, São Cristóvão, Grajaú e Tijuca/Muda, com acumulados de 5 minutos até 96 horas.</div></div>
+          <div class="flow-step"><div class="tag">Entrada de reserva</div><h3>Chuva prevista</h3><p>Se o Alerta Rio cair, entra a previsão de chuva das próximas 24 horas. Serve de referência, mas já errou pancada localizada nos episódios históricos testados.</p><div class="ref"><b>Fonte:</b> modelo GFS, via Open-Meteo. É modelo global de tempo, não é radar e não é medição. Por isso nunca dispara alarme sozinho.</div></div>
+        </div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-step"><div class="tag">Passo 1 · juntar as estações</div><h3>Quanta chuva cai na bacia inteira?</h3><p>Nenhuma estação sozinha representa a bacia de 62,85 km². As leituras são combinadas dando mais peso às estações mais próximas de cada ponto, gerando uma chuva média da bacia.</p><div class="ref"><b>Modelo:</b> interpolação IDW, média ponderada pelo inverso da distância ao quadrado. <b>Referência:</b> Shepard, D. (1968), “A two-dimensional interpolation function for irregularly-spaced data”, Proc. 23rd ACM National Conference, pp. 517–524.</div></div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-step"><div class="tag">Passo 2 · o solo</div><h3>O solo já está encharcado?</h3><p>A chuva dos últimos 4 dias decide quanto a terra ainda absorve. Solo seco segura parte da água. Solo saturado, somado a asfalto e telhado, manda quase tudo para o rio.</p><div class="ref"><b>Modelo:</b> SCS-CN, que transforma chuva em escoamento por um número de curva do solo e do uso da terra, corrigido pela umidade antecedente. <b>Referência:</b> USDA Soil Conservation Service (1986), <i>Urban Hydrology for Small Watersheds</i>, Technical Release 55 (TR-55); National Engineering Handbook, Parte 630.</div></div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-step"><div class="tag">Passo 3 · a chegada da água</div><h3>Com que força a água chega ao canal?</h3><p>A chuva das cabeceiras leva cerca de 70 minutos para se juntar no trecho baixo, em Manguinhos. Chuva forte e concentrada nesse intervalo gera um pico de vazão, que é o momento perigoso.</p><div class="ref"><b>Modelos:</b> tempo de concentração de Kirpich, com fator urbano de 0,40 para rede canalizada; hidrograma unitário triangular do SCS para o volume; método racional Q = C·i·A para o pico de 15 minutos. <b>Referências:</b> Kirpich, Z. P. (1940), “Time of concentration of small agricultural watersheds”, <i>Civil Engineering</i> 10(6), p. 362; Mockus, V. (1957), hidrograma unitário sintético do SCS, em USDA TR-55 (1986); Mulvaney, T. J. (1851), método racional, Proc. Institution of Civil Engineers of Ireland.</div></div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-step"><div class="tag">Passo 4 · a saída</div><h3>A maré está tampando a foz?</h3><p>Na maré alta, a Baía de Guanabara empurra a água de volta pelo Canal do Cunha e o rio escoa pior. Vento sul ou sudeste forte empilha ainda mais água na baía.</p><div class="ref"><b>Fontes:</b> tábua de marés de Ilha Fiscal, da Marinha, que é previsão astronômica e não medição; vento e pressão do Open-Meteo. O efeito entra como redução da capacidade efetiva do canal, o chamado remanso.</div></div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-step"><div class="tag">A conta final</div><h3>Água chegando ÷ capacidade de escoar</h3><p>A vazão de pico estimada é dividida pela capacidade adotada do canal, 95 mil litros por segundo. Abaixo de 0,4 é baixo, a partir de 1 o canal está no limite, a partir de 1,25 está acima da capacidade. A conta roda em três cenários, do otimista ao pessimista, e o resultado sai como faixa de incerteza.</p>
+          <div class="flow-classes">
+            <div class="flow-cls" style="background:#2ecc71">Baixo<small>abaixo de 0,4</small></div>
+            <div class="flow-cls" style="background:#f5c542">Moderado<small>0,4 a 1</small></div>
+            <div class="flow-cls" style="background:#f08a24">Alto<small>1 a 1,25</small></div>
+            <div class="flow-cls" style="background:#e5484d;color:#fff">Muito alto<small style="color:#fff">acima de 1,25</small></div>
+          </div>
+          <div class="ref"><b>Estatística:</b> razão de carga com análise de cenários para a incerteza. Limiares conferidos em 3 cheias documentadas, incluindo 9 de fevereiro e 7 de novembro de 2026, e em 2 cenários sem cheia. Ainda não é calibração estatística: cada episódio novo entra no registro com desfecho rotulado para montar a matriz de acerto, falso alarme e antecedência.</div>
+        </div>
+        <div class="flow-warn"><h3>O que isso não é</h3><p>Não é probabilidade em porcentagem, é classe de risco qualitativa. Não há sensor medindo o nível do rio, tudo é estimado da chuva. Bueiro entupido e lixo no canal não entram na conta. O estágio do COR é decisão da Prefeitura e confirma o cenário, não antecipa.</p></div>
+        <div class="flow-step" style="margin-top:16px"><div class="tag">Referências dos modelos</div>
+          <ul class="refs-list">
+            <li>Shepard, D. (1968). A two-dimensional interpolation function for irregularly-spaced data. <i>Proc. 23rd ACM National Conference</i>, 517–524. Base da interpolação IDW.</li>
+            <li>USDA Soil Conservation Service (1986). <i>Urban Hydrology for Small Watersheds</i>, Technical Release 55 (TR-55). Base do SCS-CN, da umidade antecedente e do hidrograma triangular.</li>
+            <li>Mockus, V. (1957). Hidrograma unitário sintético do SCS, consolidado no TR-55 e no National Engineering Handbook, Parte 630.</li>
+            <li>Kirpich, Z. P. (1940). Time of concentration of small agricultural watersheds. <i>Civil Engineering</i>, 10(6), 362.</li>
+            <li>Mulvaney, T. J. (1851). On the use of self-registering rain and flood gauges. <i>Proc. Institution of Civil Engineers of Ireland</i>. Origem do método racional.</li>
+            <li>Chow, V. T.; Maidment, D. R.; Mays, L. W. (1988). <i>Applied Hydrology</i>, McGraw-Hill. Referência geral que reúne os métodos acima.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
   <dialog id="historyDialog" aria-labelledby="historyDialogTitle">
     <div class="dialog-heading"><h2 id="historyDialogTitle">Enchentes passadas</h2><form method="dialog"><button>Fechar</button></form></div>
     <div class="dialog-content">
@@ -1009,7 +1143,76 @@ function updateDailyForecast(past, point){
   el("dailyGfs").textContent=Number.isFinite(total)?(total===0?"Sem chuva · ":"Chuva · ")+formatMM(total):unavailable;
 }
 
+
+const CLASS_LABEL={baixo:"Baixo",moderado:"Moderado",alto:"Alto",muito_alto:"Muito alto"};
+function renderDashboard(){
+  const live=state.live, cal=state.calibracao;
+  if(!live)return;
+  const risk=live.hydrology?.flood_risk, fr=live.hydrology_forecast?.forecast_risk;
+  const kpi=el("kpiRisk");
+  if(live.hydrology?.available && risk?.risk_class){
+    kpi.className="kpi risk-"+risk.risk_class;
+    el("kpiRiskValue").textContent=CLASS_LABEL[risk.risk_class]||risk.risk_class;
+    el("kpiRiskNote").textContent="Chuva medida · carga "+(risk.load_ratio!=null?risk.load_ratio.toFixed(2).replace(".",","):"—")+" da capacidade";
+  }else if(fr?.risk_class){
+    kpi.className="kpi risk-"+fr.risk_class;
+    el("kpiRiskValue").textContent=(CLASS_LABEL[fr.risk_class]||fr.risk_class)+" (previsão)";
+    el("kpiRiskNote").textContent="Sem chuva medida: estimativa do modelo GFS, não dispara alarme";
+  }else{
+    kpi.className="kpi";el("kpiRiskValue").textContent="Sem leitura";
+    el("kpiRiskNote").textContent="Fonte de chuva indisponível nesta coleta";
+  }
+  const stations=(live.alerta_rio?.stations||[]).filter(s=>s.mm_1h!=null);
+  if(stations.length){
+    const mx=Math.max(...stations.map(s=>s.mm_1h));
+    el("kpiRain").textContent=mx.toFixed(1).replace(".",",")+" mm";
+    el("kpiRainNote").textContent="Maior leitura: "+(stations.find(s=>s.mm_1h===mx)?.name||"estação da bacia");
+  }else{
+    el("kpiRain").textContent="—";
+    el("kpiRainNote").textContent="Alerta Rio sem leitura nesta coleta";
+  }
+  const tide=live.tide_state?.current;
+  if(tide){
+    el("kpiTide").textContent=tide.height_m.toFixed(2).replace(".",",")+" m";
+    el("kpiTideNote").textContent=(tide.phase||"")+(tide.next?" · "+tide.next.kind+" "+time.format(new Date(tide.next.time)):"");
+  }
+  const cor=live.cor_stage;
+  if(cor?.stage){el("kpiCor").textContent=cor.stage;el("kpiCorNote").textContent="COR Rio · confirma, não antecipa";}
+  const arOk=!!live.alerta_rio?.fresh;
+  el("kpiSource").innerHTML=arOk?'<span class="src-ok">No ar</span>':'<span class="src-bad">Fora do ar</span>';
+  el("kpiSourceNote").textContent=arOk?"Alerta Rio respondendo":"Alerta Rio indisponível, usando reserva";
+  if(live.captured){
+    el("kpiCaptured").textContent=time.format(new Date(live.captured));
+    const ageMin=Math.max(0,Math.round((Date.now()-Date.parse(live.captured))/60000));
+    el("kpiCapturedNote").textContent=ageMin<=1?"Agora mesmo":"Há "+ageMin+" min · coleta a cada 5 min";
+  }
+  const bars=el("stationBars");
+  if(stations.length){
+    const mx=Math.max(10,...stations.map(s=>s.mm_1h));
+    bars.innerHTML=stations.slice().sort((a,b)=>b.mm_1h-a.mm_1h).map(s=>
+      '<div class="bar-row"><span>'+s.name+'</span><div class="bar"><i style="width:'+Math.min(100,s.mm_1h/mx*100)+'%"></i></div><span class="val">'+s.mm_1h.toFixed(1).replace(".",",")+' mm</span></div>').join("");
+  }else{
+    bars.innerHTML='<p class="muted">Alerta Rio fora do ar nesta coleta. A reserva do Cemaden e a previsão do GFS seguem no painel acima, rotuladas como reserva.</p>';
+  }
+  const cemOk=!!live.measured?.fresh, windOk=live.wind?.current?.surface?.speed_kmh!=null;
+  const src=(name,note,ok,mid)=>'<div class="src-item"><div><strong>'+name+'</strong><span>'+note+'</span></div><span class="src-badge '+(ok?"ok":mid?"mid":"bad")+'">'+(ok?"no ar":mid?"parcial":"fora do ar")+'</span></div>';
+  el("sourceList").innerHTML=
+    src("Alerta Rio","Chuva medida, fonte principal",arOk)+
+    src("Cemaden","Chuva medida de reserva",cemOk)+
+    src("COR Rio","Estágio operacional da cidade",!!cor?.id)+
+    src("Maré de Ilha Fiscal","Tábua da Marinha, previsão",!!tide)+
+    src("Open-Meteo · GFS","Previsão de chuva e vento",windOk)+
+    src("Coleta automática","Relógio de 5 minutos",true);
+  if(cal){
+    el("calSamples").textContent=cal.amostras??"—";
+    el("calEpisodes").textContent=cal.episodios??"—";
+    el("calLabeled").textContent=cal.episodios_rotulados??"—";
+    el("calWaiting").textContent=cal.episodios_aguardando_rotulo??"—";
+    el("calNote").textContent=(cal.nota||"")+(cal.amostras_sem_fonte?" Amostras sem fonte até agora: "+cal.amostras_sem_fonte+", o que também mede a confiabilidade do Alerta Rio.":"");
+  }
+}
 function update(){
+  renderDashboard();
   if(state.river==="maracana"){draw(performance.now());return;}
   const point=state.points.find(point=>point[0]===state.selected);
   if(point){
@@ -1507,7 +1710,7 @@ async function refresh(){
     const data=await json("/api/estado",{signal:AbortSignal.timeout(10000)});
     if(request!==state.refreshRequest)return;
     state.disconnected=false;
-    state.live=data.live;state.error=data.error;state.silentCount=data.silent_count;state.intervalSeconds=data.interval_seconds;
+    state.live=data.live;state.calibracao=data.calibracao;state.error=data.error;state.silentCount=data.silent_count;state.intervalSeconds=data.interval_seconds;
     if(!state.modeLocked && data.default_mode){
       state.mode=data.default_mode;
       state.modeLocked=true;
