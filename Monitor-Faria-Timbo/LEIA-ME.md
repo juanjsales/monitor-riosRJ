@@ -34,7 +34,7 @@ O botão **Atualizar** do painel publicado pede a mesma coleta sob demanda, que 
 
 A branch `dados-monitor` guarda a base SQLite compactada, o estado mais recente e a avaliação histórica. O coletor restaura a base, acrescenta as leituras e publica os três arquivos em uma única atualização. A Vercel lê os dois JSONs sem executar o coletor.
 
-O ciclo de coleta é adaptativo (**5 min** em tempo seco; **2 min** quando há chuva medida ou Estágio COR ≥ 2) e envia atualizações instantâneas ao navegador via SSE (`/api/stream`). Use `python monitor.py --once` para executar uma coleta avulsa e imprimir o JSON completo. O banco `historico.db` (SQLite WAL) persiste `coletas` (com retenção de 30 dias), `estacoes_medidas` e `previos`. Sem internet, use `python monitor.py --offline` para abrir o replay e as camadas incluídas. A camada **Ruas** requer internet.
+O ciclo de coleta é adaptativo (**5 min** em tempo seco; **2 min** quando há chuva medida ou Estágio COR ≥ 2) e envia atualizações instantâneas ao navegador via SSE (`/api/stream`). Use `python monitor.py --once` para executar uma coleta avulsa e imprimir o JSON completo. O banco `historico.db` (SQLite WAL) persiste `coletas` (com retenção de 30 dias), `estacoes_medidas`, `previos` e o registro de calibração (`amostras_calibracao` e `episodios_calibracao`, sem expiração). Sem internet, use `python monitor.py --offline` para abrir o replay e as camadas incluídas. A camada **Ruas** requer internet.
 
 Na aba **Replay**, o seletor alterna entre **9 de fevereiro de 2026**, **7 de novembro de 2026** e **4 de fevereiro de 2024** (reanálise ERA5). Nos episódios de 2026, a faixa turquesa é a janela de acumulação dos pluviômetros, os marcadores azuis são pontos da tábua de Ilha Fiscal e os âmbar são registros com horário conhecido.
 
@@ -70,3 +70,15 @@ O arquivo `fevereiro-2024.json` guarda os acumulados por ponto e a série horár
 - [Boletim do COR de 4 de fevereiro de 2024](https://cor.rio/municipio-do-rio-entrou-no-estagio-3-as-18h35-deste-domingo-04-02-2024/)
 - [Open-Meteo Historical Weather API](https://open-meteo.com/en/docs/historical-weather-api)
 - [Tábua de marés de Ilha Fiscal de 2024](https://www.marinha.mil.br/chm/sites/www.marinha.mil.br.chm/files/dados_de_mare/41_-_porto_do_rio_de_janeiro_2024_ok.pdf#page=1)
+
+## Registro de episódios para calibração
+
+Cada coleta grava uma amostra compacta em `amostras_calibracao` (classe de risco, razão de carga e faixa, chuva IDW de 15 min a 96 h, maré, estágio do COR, gatilho de chuva medida e indisponibilidade da fonte), sem prazo de expiração. Amostras relevantes (classe moderado ou acima, ou gatilho de 10 mm/15 min ou 15 mm/1 h em Piedade/Grande Méier) são segmentadas em `episodios_calibracao`, unindo amostras separadas por até 90 minutos. O desfecho de cada episódio é rotulado manualmente com a fonte:
+
+```bash
+python calibracao.py listar
+python calibracao.py rotular <id> alagou --inicio 2026-12-20T21:40-03:00 --fonte "Balanço do COR" --nota "Rua Leopoldo Bulhões"
+python calibracao.py resumo
+```
+
+O resumo traz a matriz de acerto da classe alto ou acima (acerto, falso alarme, perdido) e a antecedência dos episódios rotulados, e vai publicado no `estado.json` como `calibracao`. A classe continua qualitativa e não calibrada até haver episódios rotulados suficientes para estimar probabilidade com base empírica.
