@@ -71,7 +71,7 @@ class CalibracaoTest(unittest.TestCase):
         self.assertEqual(calibracao.rebuild_episodes(self.db), 2)
         rows = self.db.execute(
             "SELECT classe_maxima, load_ratio_max, amostras "
-            "FROM episodios_calibracao ORDER BY inicio").fetchall()
+            "FROM episodios_calibracao WHERE id NOT LIKE 'hist-%' ORDER BY inicio").fetchall()
         self.assertEqual(rows, [("alto", 1.2, 2), ("moderado", 0.6, 1)])
 
     def test_rotulo_preservado_e_resumo(self):
@@ -83,7 +83,7 @@ class CalibracaoTest(unittest.TestCase):
                 self.db, payload(captured, classe=classe, load=load, p1h=25))
         calibracao.rebuild_episodes(self.db)
         ids = [r[0] for r in self.db.execute(
-            "SELECT id FROM episodios_calibracao ORDER BY inicio")]
+            "SELECT id FROM episodios_calibracao WHERE id NOT LIKE 'hist-%' ORDER BY inicio")]
         calibracao.label_episode(
             self.db, ids[0], "alagou", inicio="2026-12-17T10:45:00+00:00",
             fonte="Balanço do COR", nota="Manguinhos")
@@ -92,6 +92,7 @@ class CalibracaoTest(unittest.TestCase):
         calibracao.rebuild_episodes(self.db)  # rótulos sobrevivem à reconstrução
         resumo = calibracao.summary(self.db)
         self.assertEqual(resumo["episodios"], 3)
+        self.assertEqual(resumo["episodios_historicos_reconstruidos"], 2)
         self.assertEqual(resumo["episodios_rotulados"], 3)
         self.assertEqual(resumo["matriz_classe_alto_ou_acima"], {
             "acerto": 1, "falso_alarme": 1, "perdido": 1,
