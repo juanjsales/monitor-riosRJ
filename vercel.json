@@ -1,14 +1,29 @@
 {
-  "framework": null,
-  "outputDirectory": "public",
   "buildCommand": "mkdir -p public && cp Monitor-Faria-Timbo/painel.html public/index.html && cp Monitor-Faria-Timbo/replay-evidencias.js public/",
-  "rewrites": [
-    { "source": "/api/:path*", "destination": "/api" }
-  ],
+  "framework": null,
   "functions": {
     "api/index.py": {
-      "maxDuration": 15,
-      "includeFiles": "Monitor-Faria-Timbo/*.json"
+      "includeFiles": "Monitor-Faria-Timbo/*.json",
+      "maxDuration": 15
+    }
+  },
+  "git": {
+    "deploymentEnabled": {
+      "dados-monitor": false
+    }
+  },
+  "outputDirectory": "public",
+  "rewrites": [
+    {
+      "destination": "/api",
+      "source": "/api/:path*"
+    }
+  ],
+  "schedules": {
+    "coletar-chuva": {
+      "path": "/api/coletar",
+      "requestMethod": "POST",
+      "schedule": "*/15 * * * *"
     }
   }
 }
