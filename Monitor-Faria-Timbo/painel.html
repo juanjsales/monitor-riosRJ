@@ -99,7 +99,7 @@ dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:#050
 
 /* Dashboard do monitor */
 main{height:auto;display:block}
-.layout{grid-template-areas:"sidebar map";min-height:560px}
+.layout{grid-template-areas:"sidebar map";align-items:start}.map{height:clamp(420px,62vh,640px)}@media(max-width:720px){.map{height:380px}}
 main .overview{overflow:visible}
 .kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin:0 0 12px}
 @media(max-width:1100px){.kpis{grid-template-columns:repeat(3,1fr)}}
