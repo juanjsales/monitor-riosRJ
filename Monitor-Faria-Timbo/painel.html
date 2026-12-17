@@ -148,6 +148,14 @@ main .overview{overflow:visible}
 .refs-list{margin:8px 0 0;padding-left:18px;color:var(--muted);font-size:12.5px;line-height:1.55}
 .refs-list li{margin-bottom:7px}
 .wave{height:4px;border-radius:4px;background:linear-gradient(90deg,#00c2a8,#35b6ff,#00c2a8);margin:10px 0 14px}
+
+/* Mapa compacto expansível */
+.map{height:300px;transition:height .35s ease}
+.map-card.expanded .map{height:min(72vh,720px)}
+@media(max-width:720px){.map{height:260px}.map-card.expanded .map{height:68vh}}
+.map-risk-chip{position:absolute;right:10px;bottom:10px;z-index:3;background:#09151de8;border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:12px;font-weight:700}
+.map-risk-chip.baixo{color:#8ee8b5;border-color:#2c7a57}.map-risk-chip.moderado{color:#ffd98e;border-color:#8a6b24}
+.map-risk-chip.alto{color:#ffb27a;border-color:#9e4e20}.map-risk-chip.muito_alto{color:#ff9aa4;border-color:#a12c38}
 </style>
 </head>
 <body>
@@ -247,7 +255,7 @@ main .overview{overflow:visible}
     </aside>
     <section class="card map-card" aria-labelledby="mapTitle">
       <div class="map-heading">
-        <h2 id="mapTitle">Mapa do bairro e dos rios</h2>
+        <h2 id="mapTitle">Mapa do bairro e dos rios</h2><button id="mapExpand" type="button" aria-pressed="false">Expandir mapa</button>
         <div class="map-actions">
           <button id="route" type="button" aria-pressed="false">Seguir o rio até a baía</button>
           <details class="map-options">
@@ -266,7 +274,7 @@ main .overview{overflow:visible}
       <div class="map" id="map">
         <div class="tiles" id="tiles" aria-hidden="true"></div>
         <canvas id="canvas" aria-label="Mapa dos rios, estações e pontos de chuva. Use a lista de pontos para consultar as leituras pelo teclado."></canvas>
-        <div class="zoom"><button id="zoomIn" aria-label="Aproximar">+</button><button id="zoomOut" aria-label="Afastar">−</button></div>
+        <div class="map-risk-chip" id="mapRiskChip">Risco · —</div><div class="zoom"><button id="zoomIn" aria-label="Aproximar">+</button><button id="zoomOut" aria-label="Afastar">−</button></div>
         <div class="map-note"><span id="streetsStatus" role="status"></span><a id="hydroLink" href="https://pgeo3.rio.rj.gov.br/arcgis/rest/services/Meio_Ambiente/Hidrografia/MapServer/0" target="_blank" rel="noopener">Hidrografia · Rio-Águas</a> · <a href="https://pgeo3.rio.rj.gov.br/arcgis/rest/services/Censo/Limites_administrativos_Censo_2022/MapServer/2" target="_blank" rel="noopener">Bairros · IPP</a><span id="ibge" hidden> · <a href="https://www.ibge.gov.br/geociencias/organizacao-do-territorio/malhas-territoriais.html" target="_blank" rel="noopener">Malhas · IBGE</a></span><span id="osm" hidden> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></span></div>
       </div>
       <div class="legend" id="fariaLegend">
@@ -1153,7 +1161,7 @@ function renderDashboard(){
   if(live.hydrology?.available && risk?.risk_class){
     kpi.className="kpi risk-"+risk.risk_class;
     el("kpiRiskValue").textContent=CLASS_LABEL[risk.risk_class]||risk.risk_class;
-    el("kpiRiskNote").textContent="Chuva medida · carga "+(risk.load_ratio!=null?risk.load_ratio.toFixed(2).replace(".",","):"—")+" da capacidade";
+    el("mapRiskChip").className="map-risk-chip "+risk.risk_class;el("mapRiskChip").textContent="Risco "+(CLASS_LABEL[risk.risk_class]||risk.risk_class);el("kpiRiskNote").textContent="Chuva medida · carga "+(risk.load_ratio!=null?risk.load_ratio.toFixed(2).replace(".",","):"—")+" da capacidade";
   }else if(fr?.risk_class){
     kpi.className="kpi risk-"+fr.risk_class;
     el("kpiRiskValue").textContent=(CLASS_LABEL[fr.risk_class]||fr.risk_class)+" (previsão)";
@@ -1211,6 +1219,13 @@ function renderDashboard(){
     el("calNote").textContent=(cal.nota||"")+(cal.amostras_sem_fonte?" Amostras sem fonte até agora: "+cal.amostras_sem_fonte+", o que também mede a confiabilidade do Alerta Rio.":"");
   }
 }
+
+el("mapExpand")?.addEventListener("click",()=>{
+  const card=document.querySelector(".map-card"), on=card.classList.toggle("expanded");
+  el("mapExpand").textContent=on?"Recolher mapa":"Expandir mapa";
+  el("mapExpand").setAttribute("aria-pressed",String(on));
+  setTimeout(()=>draw(performance.now()),380);
+});
 function update(){
   renderDashboard();
   if(state.river==="maracana"){draw(performance.now());return;}
