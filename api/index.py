@@ -35,7 +35,9 @@ ARTIFACTS = {
     "/api/referencias": "referencias.json",
 }
 WORKFLOW_URL = f"https://api.github.com/repos/{REPOSITORY}/actions/workflows/coletar-chuva.yml"
-REFRESH_COOLDOWN = 300
+# 4 min, below the 5-min clock: an equal cooldown would make the clock
+# skip a tick whenever a run starts a few seconds late.
+REFRESH_COOLDOWN = 240
 REFRESH_CACHE_SECONDS = 15
 STALE_AFTER_SECONDS = 360
 _cached_head = ("", 0.0)
@@ -93,7 +95,7 @@ def handle_coletar(environ):
 
     Lightweight trigger for an external 5-minute clock (cron-job.org) and the
     Vercel Schedule heartbeat. When CRON_SECRET is set, the caller must send
-    it as a Bearer token or X-Cron-Secret header; without it, the 5-minute
+    it as a Bearer token or X-Cron-Secret header; without it, the 4-minute
     cooldown in _dispatch_collection is the only guard, same as the button.
     """
     if environ.get("REQUEST_METHOD", "GET") not in ("GET", "POST"):
@@ -152,7 +154,7 @@ def _dispatch_collection():
             if latest:
                 age = (datetime.now(timezone.utc) - _parse_time(latest["created_at"])).total_seconds()
             if age is not None and age < REFRESH_COOLDOWN:
-                wait = min(300, max(1, int(REFRESH_COOLDOWN - age)))
+                wait = min(REFRESH_COOLDOWN, max(1, int(REFRESH_COOLDOWN - age)))
                 reply = _reply("429 Too Many Requests",
                                {"codigo": "aguarde", "error": "Coleta recente", "aguarde_segundos": wait},
                                [("Retry-After", str(wait))])

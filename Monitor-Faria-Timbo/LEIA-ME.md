@@ -28,7 +28,7 @@ O [painel na Vercel](https://monitor-riosrj.vercel.app/) consulta os dados publi
 2. **Heartbeat da Vercel** (`schedules` no `vercel.json`): a cada 15 minutos, o máximo do plano Hobby, chama a mesma rota.
 3. **Autocorreção**: o painel consulta `/api/estado` a cada minuto; se o estado publicado tiver mais de 6 minutos, a própria API dispara uma coleta. Painel aberto nunca fica velho, mesmo se todos os relógios falharem.
 
-O intervalo mínimo entre coletas é de 5 minutos (cooldown na API, vale para todos os disparos). Para tudo isso funcionar, crie um token fine-grained restrito a este repositório, com a permissão **Actions: Read and write**, salve-o na Vercel como `GITHUB_TOKEN` (Production) e faça um novo deploy. Sem o token, nenhum disparo sob demanda funciona e sobra só o agendamento falho do GitHub. Renove o token antes de expirar.
+O intervalo mínimo entre coletas é de 4 minutos (cooldown na API, vale para todos os disparos; abaixo dos 5 minutos do relógio para nenhum tique ser pulado). Para tudo isso funcionar, crie um token fine-grained restrito a este repositório, com a permissão **Actions: Read and write**, salve-o na Vercel como `GITHUB_TOKEN` (Production) e faça um novo deploy. Sem o token, nenhum disparo sob demanda funciona e sobra só o agendamento falho do GitHub. Renove o token antes de expirar.
 
 O botão **Atualizar** do painel publicado pede a mesma coleta sob demanda, que costuma levar de 1 a 3 minutos. O botão fica oculto no painel local.
 
