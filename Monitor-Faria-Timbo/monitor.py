@@ -14,6 +14,9 @@ from urllib.request import Request, urlopen
 import webbrowser
 from xml.etree import ElementTree
 from avaliacao_medida import evaluate_measured
+from calibracao import backfill as backfill_calibration
+from calibracao import ensure_tables as ensure_calibration_tables
+from calibracao import rebuild_episodes, record_sample
 from previos import HOUR, HORIZON, evaluate, evaluate_realtime, forecast_frames, series
 from cartografia import orient_map
 from mares import TIDES_PATH, tide_state, tide_window
@@ -240,6 +243,7 @@ def init_db():
             "captured TEXT NOT NULL, mm_5m REAL, mm_15m REAL, mm_1h REAL, mm_4h REAL, mm_24h REAL, mm_96h REAL, "
             "PRIMARY KEY (source, station_id, reading_time))"
         )
+        ensure_calibration_tables(connection)
 
 
 def database():
@@ -356,6 +360,10 @@ def collect(*, compare_rain_sources=False):
              json.dumps({"coincidencia": match, "chuva_medida": measured, "alerta_rio": alerta_rio}))
             for match in silent["matches"]
         ])
+        # Registro compacto para calibração: sem expiração, ao contrário de coletas
+        backfill_calibration(connection)
+        record_sample(connection, payload)
+        rebuild_episodes(connection)
     return payload
 
 
