@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 import time
 from urllib.parse import urlsplit
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 PROJECT = Path(__file__).resolve().parents[1] / "Monitor-Faria-Timbo"
@@ -62,8 +62,13 @@ def _reply(status, payload, headers=()):
     return status, json.dumps(payload, ensure_ascii=False).encode("utf-8"), list(headers)
 
 
-def _github_error():
-    return _reply("502 Bad Gateway", {"codigo": "github", "error": "Falha ao solicitar a coleta"})
+def _github_error(upstream_status=None):
+    payload = {"codigo": "github", "error": "Falha ao solicitar a coleta"}
+    if upstream_status:
+        # Status only (401 token invalido, 403 sem permissao, 404 repo ou
+        # workflow fora do alcance do token); never the token or the body.
+        payload["github_status"] = upstream_status
+    return _reply("502 Bad Gateway", payload)
 
 
 def _parse_time(value):
@@ -121,7 +126,9 @@ def _maybe_dispatch_if_stale(body):
 
 def _dispatch_collection():
     global _last_refresh
-    token = os.environ.get("GITHUB_TOKEN", "").strip()
+    # Drop whitespace anywhere: a token pasted from a phone can carry a
+    # line break in the middle, which GitHub rejects as invalid.
+    token = "".join(os.environ.get("GITHUB_TOKEN", "").split())
     if not token:
         return _reply("503 Service Unavailable", {"codigo": "nao_configurado", "error": "Atualizacao sob demanda nao configurada"})
     now = time.monotonic()
@@ -166,6 +173,8 @@ def _dispatch_collection():
                 reply = _reply("202 Accepted", {"codigo": "iniciada", "desde": since})
                 _last_refresh = (_reply("202 Accepted", {"codigo": "em_andamento", "desde": since}), now + REFRESH_CACHE_SECONDS)
                 return reply
+    except HTTPError as exc:
+        reply = _github_error(exc.code)
     except (OSError, http.client.HTTPException, KeyError, TypeError, ValueError, IndexError):
         reply = _github_error()
     _last_refresh = (reply, now + REFRESH_CACHE_SECONDS)
