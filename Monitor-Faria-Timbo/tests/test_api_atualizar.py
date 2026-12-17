@@ -162,15 +162,6 @@ class AtualizarTest(unittest.TestCase):
             self.assertNotIn(b"corpo-upstream", out["body"])
             self.assertNotIn(SECRET.encode(), out["body"])
 
-    def test_token_com_quebra_de_linha(self):
-        with mock.patch.dict(os.environ, {"GITHUB_TOKEN": "abc\ndef"}):
-            index._last_refresh = None
-            # real Request/urlopen path is not reached over the network: http.client rejects the header
-            with mock.patch.object(index, "urlopen", side_effect=ValueError("Invalid header value b'Bearer abc\\ndef'")):
-                out = call()
-        self.assertTrue(out["status"].startswith("502"))
-        self.assertNotIn(b"abc", out["body"])
-        self.assertEqual(self.json(out)["codigo"], "github")
 
     def test_coletar_dispara_sem_origem(self):
         for method in ("GET", "POST"):
@@ -215,6 +206,21 @@ class AtualizarTest(unittest.TestCase):
             out = call(method="GET", path="/api/estado")
         self.assertTrue(out["status"].startswith("200"))
         self.assertEqual(fake.call_count, 1)
+
+    def test_erro_github_devolve_status(self):
+        from urllib.error import HTTPError
+        erro = HTTPError("https://api.github.com", 401, "Bad credentials", None, None)
+        with mock.patch.object(index, "urlopen", side_effect=erro):
+            out = call()
+        self.assertTrue(out["status"].startswith("502"))
+        self.assertEqual(json.loads(out["body"])["github_status"], 401)
+
+    def test_token_com_quebra_de_linha(self):
+        with mock.patch.dict(os.environ, {"GITHUB_TOKEN": "abc\ndef "}):
+            out, fake = self.run_with(runs(ago=1000), Response())
+        self.assertTrue(out["status"].startswith("202"))
+        listing = fake.call_args_list[0].args[0]
+        self.assertEqual(listing.headers["Authorization"], "Bearer abcdef")
 
     def test_regressao_rotas(self):
         with mock.patch.object(index, "published_revision", return_value="abc"), \
