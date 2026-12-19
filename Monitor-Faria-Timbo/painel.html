@@ -171,6 +171,52 @@ main .overview{overflow:visible}
 .map-risk-chip{position:absolute;right:10px;bottom:10px;z-index:3;background:#09151de8;border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:12px;font-weight:700}
 .map-risk-chip.baixo{color:#8ee8b5;border-color:#2c7a57}.map-risk-chip.moderado{color:#ffd98e;border-color:#8a6b24}
 .map-risk-chip.alto{color:#ffb27a;border-color:#9e4e20}.map-risk-chip.muito_alto{color:#ff9aa4;border-color:#a12c38}
+
+/* Dashboard visual: cor e número primeiro, texto depois */
+.status-banner{border-radius:16px;padding:16px 18px;margin:0 0 10px;background:#263747;color:#fff}
+.status-banner.normal{background:linear-gradient(120deg,#14532d,#1d7a44)}
+.status-banner.observacao{background:linear-gradient(120deg,#8a6d00,#c9a100);color:#1c1600}
+.status-banner.atencao{background:linear-gradient(120deg,#9a4a00,#e07b1f)}
+.status-banner.critico{background:linear-gradient(120deg,#7f1d1d,#d92d20)}
+.status-banner.indisponivel{background:linear-gradient(120deg,#374151,#6b7280)}
+.status-banner small{display:block;text-transform:uppercase;letter-spacing:.12em;font-size:11px;font-weight:800;opacity:.85}
+.status-banner .status-word{display:block;font-size:clamp(34px,6vw,54px);font-weight:900;letter-spacing:-.02em;line-height:1.05}
+.status-banner .status-phrase{display:block;font-size:clamp(14px,2vw,17px);font-weight:650;opacity:.95}
+.status-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.status-chips span{background:#00000038;border:1px solid #ffffff55;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700}
+.dash-cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:0 0 10px}
+@media(max-width:980px){.dash-cards{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:600px){.dash-cards{grid-template-columns:repeat(2,1fr)}.dash-cards .dash-card:last-child{grid-column:span 2}}
+.dash-card{background:linear-gradient(160deg,#122636,#0d1a28);border:1px solid var(--line);border-radius:14px;padding:12px 14px;min-width:0}
+.dash-card small{display:block;text-transform:uppercase;letter-spacing:.1em;font-size:10.5px;color:var(--muted);font-weight:800}
+.dash-card b{display:block;font-size:clamp(24px,3.4vw,34px);font-weight:900;letter-spacing:-.02em;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dash-card span{font-size:12px;color:var(--muted);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dash-card .unit{font-size:15px;font-weight:700;color:var(--muted)}
+.dash-card.risk-baixo b{color:#47c982}.dash-card.risk-moderado b{color:#ffd166}
+.dash-card.risk-alto b{color:#ff8f4c}.dash-card.risk-muito_alto b{color:#ff5964}
+.dash-card.cor-1 b{color:#47c982}.dash-card.cor-2 b{color:#ffd166}.dash-card.cor-3 b{color:#ff8f4c}
+.dash-card.cor-4 b,.dash-card.cor-5 b{color:#ff5964}
+.dash-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:10px;margin:0 0 12px}
+@media(max-width:760px){.dash-row{grid-template-columns:1fr}}
+.dash-box{background:linear-gradient(160deg,#122636,#0d1a28);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.dash-box small{display:block;text-transform:uppercase;letter-spacing:.1em;font-size:10.5px;color:var(--muted);font-weight:800;margin-bottom:8px}
+.cmp-row{display:grid;grid-template-columns:86px minmax(0,1fr) 76px;gap:10px;align-items:center;margin:8px 0;font-size:13px;font-weight:650}
+.cmp-row .bar{height:18px;background:#0a141e;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.cmp-row .bar i{display:block;height:100%;border-radius:6px}
+.cmp-row .medido i{background:linear-gradient(90deg,#35b6ff,#57eadc)}
+.cmp-row .gfs i{background:#8a6b24}.cmp-row .icon i{background:#5b4a8a}
+.cmp-row .val{text-align:right;font-variant-numeric:tabular-nums}
+.semaforo{display:flex;flex-wrap:wrap;gap:8px}
+.semaforo span{display:inline-flex;align-items:center;gap:7px;background:#0a141e;border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700}
+.semaforo i{width:12px;height:12px;border-radius:50%;background:#6b7280;flex:0 0 auto}
+.semaforo .ok i{background:#2ecc71;box-shadow:0 0 8px #2ecc7188}
+.semaforo .bad i{background:#e5484d;box-shadow:0 0 8px #e5484d88}
+.semaforo .sem i{background:#6b7280}
+details.como-funciona{margin-top:14px}
+details.como-funciona>summary{cursor:pointer;font-weight:800;font-size:16px;padding:14px 18px;background:var(--panel);border:1px solid var(--line);border-radius:14px;list-style:none}
+details.como-funciona>summary::after{content:" ▾";color:var(--water)}
+details.como-funciona[open]>summary{border-radius:14px 14px 0 0}
+details.como-funciona .dash{margin-top:0}
 </style>
 </head>
 <body>
@@ -191,36 +237,24 @@ main .overview{overflow:visible}
     </div>
   </header>
 
-  <section class="aviso-claro" id="avisoClaro" aria-label="Aviso integrado e como cada fonte e modelo entrou nele">
-    <div class="aviso-integrado" id="avisoIntegrado" aria-live="polite">
-      <small>Aviso integrado da bacia</small>
-      <b id="avisoIntegradoTitulo">Integrando fontes e modelos…</b>
-      <p id="avisoIntegradoTexto">Um aviso só, formado pelo cruzamento da chuva medida, do aviso oficial do COR, da maré, do vento e dos modelos. Abaixo, como cada um entrou nele.</p>
+  <section id="dashboardTopo" aria-label="Dashboard do monitor">
+    <div class="status-banner indisponivel" id="avisoIntegrado" aria-live="polite">
+      <small>Faria–Timbó agora</small>
+      <span class="status-word" id="statusWord">…</span>
+      <span class="status-phrase" id="avisoIntegradoTitulo">Consultando…</span>
+      <div class="status-chips" id="statusChips"></div>
     </div>
-    <div class="aviso-bloco oficial" id="avisoOficial">
-      <small>Aviso oficial da Prefeitura</small>
-      <b id="avisoOficialTitulo">Consultando o COR…</b>
-      <p id="avisoOficialTexto">Este é o aviso oficial da cidade, decidido pelo Centro de Operações Rio. Não é cálculo nosso.</p>
+    <div class="dash-cards">
+      <div class="dash-card"><small>🌧 Chuva medida · 1 h</small><b id="kpiRain">—</b><span id="kpiRainNote">Alerta Rio</span></div>
+      <div class="dash-card" id="cardCor"><small>🏛 COR · oficial</small><b id="kpiCor">—</b><span id="kpiCorNote">Prefeitura</span></div>
+      <div class="dash-card"><small>🌊 Maré</small><b id="kpiTide">—</b><span id="kpiTideNote">Ilha Fiscal</span></div>
+      <div class="dash-card"><small>💨 Vento</small><b id="kpiWind">—</b><span id="kpiWindNote">Open-Meteo</span></div>
+      <div class="dash-card" id="kpiRisk"><small>⚠ Risco do modelo</small><b id="kpiRiskValue">—</b><span id="kpiRiskNote">estimativa nossa</span></div>
     </div>
-    <div class="aviso-bloco estimativa" id="nossaEstimativa">
-      <small>Nossa estimativa para a bacia</small>
-      <b id="nossaEstimativaTitulo">Calculando…</b>
-      <p id="nossaEstimativaTexto">Estimativa do monitor para o Faria–Timbó. Não é aviso oficial.</p>
-      <p class="cruz" id="cruzamentoTexto"></p>
+    <div class="dash-row">
+      <div class="dash-box"><small>Chuva 1 h · medido × previsão</small><div id="cmpBars"><p class="muted">Consultando…</p></div></div>
+      <div class="dash-box" id="fontesStatus"><small>Fontes</small><div class="semaforo" id="semaforo"></div></div>
     </div>
-    <div class="aviso-bloco fontes" id="fontesStatus">
-      <small>Fontes de dados</small>
-      <b id="fontesTitulo">Consultando…</b>
-      <p id="fontesTexto">Quando uma fonte cai, a confiança cai junto: sem leitura não é sem chuva.</p>
-    </div>
-  </section>
-  <section class="kpis" id="kpis" aria-label="Indicadores do monitor">
-    <div class="kpi" id="kpiRisk"><small>Risco de cheia agora</small><b id="kpiRiskValue">—</b><span id="kpiRiskNote">Aguardando coleta</span></div>
-    <div class="kpi"><small>Chuva na bacia · 1 h</small><b id="kpiRain">—</b><span id="kpiRainNote">Alerta Rio, estações da bacia</span></div>
-    <div class="kpi"><small>Maré em Ilha Fiscal</small><b id="kpiTide">—</b><span id="kpiTideNote">Tábua da Marinha, previsão</span></div>
-    <div class="kpi"><small>Estágio da cidade</small><b id="kpiCor">—</b><span id="kpiCorNote">COR Rio, decisão da Prefeitura</span></div>
-    <div class="kpi"><small>Fonte principal</small><b id="kpiSource">—</b><span id="kpiSourceNote">Alerta Rio</span></div>
-    <div class="kpi"><small>Última coleta</small><b id="kpiCaptured">—</b><span id="kpiCapturedNote">Coleta a cada 5 minutos</span></div>
   </section>
   <div class="layout">
     <div class="overview" id="fariaOverview">
@@ -364,7 +398,8 @@ main .overview{overflow:visible}
       </div>
       <p class="muted" style="font-size:11.5px;margin-top:10px;line-height:1.5">Não entram na matriz de acerto: os limiares foram conferidos nesses casos e a hora exata do início do alagamento não foi publicada.</p>
     </div>
-    <div class="card wide" id="comoFunciona">
+    <details class="como-funciona wide" id="comoFunciona"><summary>Como funciona</summary>
+    <div class="card wide">
       <h2>Como o monitor estima o risco de cheia</h2>
       <div class="wave"></div>
       <p class="sub" style="max-width:860px;margin-left:auto;margin-right:auto">Pensa numa banheira: entra água da chuva, o ralo tem um tamanho, e a maré pode tampar a saída. O monitor faz essa conta a cada 5 minutos, sempre dizendo de onde veio cada dado e qual modelo fez cada conta.</p>
@@ -404,6 +439,7 @@ main .overview{overflow:visible}
         </div>
       </div>
     </div>
+    </details>
   </section>
   <dialog id="historyDialog" aria-labelledby="historyDialogTitle">
     <div class="dialog-heading"><h2 id="historyDialogTitle">Enchentes passadas</h2><form method="dialog"><button>Fechar</button></form></div>
@@ -1194,11 +1230,9 @@ const CLASS_LABEL={baixo:"Baixo",moderado:"Moderado",alto:"Alto",muito_alto:"Mui
 
 function renderAvisoClaro(live){
   if(!live)return;
-  const cor=live.cor_stage, rt=live.realtime, cruz=rt?.cruzamento;
+  const cor=live.cor_stage, rt=live.realtime;
   let integrado=rt?.aviso_integrado;
   if(!integrado){
-    // Coletas antigas, sem aviso integrado no estado: integra aqui mesmo a
-    // partir dos campos crus, sem falsa calma e sem rebaixar sinal grave.
     const corNum=parseInt((cor?.stage||"").match(/\d+/)?.[0]||"0",10);
     const stations=(live.alerta_rio?.stations||[]).filter(st=>st.mm_1h!=null);
     const maxRain=stations.length?Math.max(...stations.map(st=>st.mm_1h)):null;
@@ -1210,77 +1244,55 @@ function renderAvisoClaro(live){
     else if(semMedicao){level="indisponivel";label="Sem dados suficientes · fonte de chuva fora do ar";}
     else if(maxRain>=15||corNum>=3){level="atencao";label="Atenção · chuva significativa medida";}
     else if(maxRain>=0.2||corNum===2){level="observacao";label="Observação · chuva leve ou cidade em Estágio 2";}
-    integrado={level,label,confidence:"reduzida (coleta antiga)",divergent:false,
-      contributed:[corNum>=2?"Aviso oficial (COR)":null,maxRain>=5?"Chuva medida":null].filter(Boolean),
-      disagreed:[],missing:semMedicao?["Chuva medida"]:[]};
+    integrado={level,label,confidence:"reduzida",divergent:false,
+      contributed:[corNum>=2?"COR":null,maxRain>=5?"chuva medida":null].filter(Boolean),
+      disagreed:[],missing:semMedicao?["chuva medida"]:[]};
   }
-  if(integrado){
-    el("avisoIntegrado").className="aviso-integrado "+integrado.level;
-    el("avisoIntegradoTitulo").textContent=integrado.label;
-    const partes=[];
-    if(integrado.contributed?.length)partes.push("Puxaram o aviso para cima: "+integrado.contributed.join(", ")+".");
-    if(integrado.disagreed?.length)partes.push("Discordaram, mais calmos: "+integrado.disagreed.join(", ")+" — não rebaixam o aviso.");
-    if(integrado.missing?.length)partes.push("Estavam fora: "+integrado.missing.join(", ")+" — confiança menor, sem conclusão de calma.");
-    if(!integrado.divergent&&!integrado.missing?.length)partes.push("Fontes e modelos concordam entre si.");
-    if(integrado.models_divergent)partes.push("GFS e ICON divergem na previsão: confiança reduzida.");
-    partes.push("Confiança do cruzamento: "+String(integrado.confidence||"—").toLowerCase()+".");
-    const cal=state.calibracao;
-    partes.push(cal?("Calibração: "+(cal.amostras??"—")+" amostras e "+(cal.episodios_rotulados??0)+
-      " episódios rotulados até agora, ainda sem estatística de acerto. A classe é qualitativa, sem probabilidade inventada."):
-      (integrado.calibration||""));
-    el("avisoIntegradoTexto").textContent=partes.join(" ");
+  const WORD={normal:"NORMAL",observacao:"OBSERVAÇÃO",atencao:"ATENÇÃO",critico:"CRÍTICO",indisponivel:"SEM DADOS"};
+  el("avisoIntegrado").className="status-banner "+integrado.level;
+  el("statusWord").textContent=WORD[integrado.level]||integrado.level;
+  el("avisoIntegradoTitulo").textContent=String(integrado.label||"").replace(/^[^·]+·\s*/,"");
+  const chips=[];
+  (integrado.contributed||[]).forEach(n=>chips.push("▲ "+n));
+  (integrado.disagreed||[]).forEach(n=>chips.push("▼ "+n+" (não rebaixa)"));
+  (integrado.missing||[]).forEach(n=>chips.push("✕ "+n+" fora"));
+  if(integrado.models_divergent)chips.push("GFS ≠ ICON");
+  if(integrado.confidence)chips.push("confiança "+String(integrado.confidence).toLowerCase());
+  el("statusChips").innerHTML=chips.map(c=>"<span>"+c+"</span>").join("");
+  // Cartão COR
+  const corNum=parseInt((cor?.stage||"").match(/\d+/)?.[0]||"0",10);
+  el("cardCor").className="dash-card"+(corNum?" cor-"+corNum:"");
+  // Vento
+  const surf=live.wind?.current?.surface;
+  if(surf?.speed_kmh!=null){
+    el("kpiWind").innerHTML=Math.round(surf.speed_kmh)+'<span class="unit"> km/h</span>';
+    el("kpiWindNote").textContent=(surf.from_cardinal||"")+(surf.gusts_kmh!=null?" · rajada "+Math.round(surf.gusts_kmh):"");
+  }else{el("kpiWind").textContent="—";el("kpiWindNote").textContent="sem leitura";}
+  // Barras medido x previsão (GFS/ICON, hora atual)
+  const stations=(live.alerta_rio?.stations||[]).filter(s=>s.mm_1h!=null);
+  const medido=stations.length?Math.max(...stations.map(s=>s.mm_1h)):null;
+  const mc=live.models_compare?.hourly;
+  let gfs=null,icon=null;
+  if(mc?.time?.length){
+    const nowH=new Date().toISOString().slice(0,13)+":00";
+    let i=mc.time.indexOf(nowH); if(i<0)i=mc.time.length-1;
+    gfs=mc.precipitation_gfs_seamless?.[i]??null;
+    icon=mc.precipitation_icon_seamless?.[i]??null;
   }
-  const oficial=el("avisoOficial");
-  if(cor?.stage){
-    el("avisoOficialTitulo").textContent=cor.stage+" na cidade";
-    const desde=cor.since?" desde "+time.format(new Date(cor.since)):"";
-    const msg=[cor.message,cor.message2].filter(Boolean).join(" ");
-    el("avisoOficialTexto").textContent="A Prefeitura colocou a cidade em "+cor.stage+desde+". "+
-      (msg||"A Prefeitura não publicou mensagem junto a este estágio.")+
-      " Este é o aviso oficial, decidido pelo COR. Não é cálculo nosso.";
-    oficial.classList.toggle("grave",(cor.id||0)>=3);
-  }else{
-    el("avisoOficialTitulo").textContent="Aviso oficial indisponível";
-    el("avisoOficialTexto").textContent="Não conseguimos ler o estágio do COR nesta coleta. Isso não significa que não haja aviso: confira o COR Rio.";
-    oficial.classList.remove("grave");
-  }
-  const risk=live.hydrology?.flood_risk, fr=live.hydrology_forecast?.forecast_risk;
-  const cert=rt?.certainty;
-  if(live.hydrology?.available && risk?.risk_label){
-    el("nossaEstimativaTitulo").textContent="Risco "+risk.risk_label.toLowerCase()+" de cheia na bacia";
-    el("nossaEstimativaTexto").textContent="Base: chuva medida nas estações da bacia, maré e vento. "+
-      (cert?.label?"Confiança "+cert.label.toLowerCase()+" pelo cruzamento dos sinais. ":"")+
-      "É estimativa nossa, não aviso oficial.";
-  }else if(fr?.risk_class){
-    el("nossaEstimativaTitulo").textContent="Risco "+(CLASS_LABEL[fr.risk_class]||fr.risk_class).toLowerCase()+" só pela previsão";
-    el("nossaEstimativaTexto").textContent="Estimativa sem medição: a fonte de chuva medida está fora e só a previsão do modelo GFS alimenta este número. "+
-      "Modelo sozinho nunca vira aviso e não dispara alarme.";
-  }else{
-    el("nossaEstimativaTitulo").textContent="Sem estimativa confiável agora";
-    el("nossaEstimativaTexto").textContent="Sem chuva medida e sem previsão válida, o monitor não conclui calma nem risco. É estimativa nossa, não aviso oficial.";
-  }
-  if(cruz?.signals?.length){
-    const sev={calmo:"calmo",atencao:"atenção",grave:"grave",sem_dado:"sem dado"};
-    const partes=cruz.signals.map(sig=>sig.name+": "+(sev[sig.severity]||sig.severity)+" ("+sig.detail+"; papel: "+sig.role+"; peso: "+sig.weight+")");
-    el("cruzamentoTexto").textContent=(cruz.divergent?
-      "Os sinais divergem e prevalece o mais grave, sem média que esconda o risco. ":
-      "Cruzamento dos sinais: ")+partes.join(" · ")+".";
-  }else{
-    el("cruzamentoTexto").textContent="";
-  }
-  const fora=[];
-  if(!live.alerta_rio?.fresh)fora.push("Alerta Rio (chuva medida principal)");
-  if(!live.measured?.fresh)fora.push("Cemaden (reserva)");
-  if(!cor?.stage)fora.push("COR (aviso oficial)");
-  if(live.forecast_error)fora.push("previsão Open-Meteo");
-  else if(live.wind?.current?.surface?.speed_kmh==null)fora.push("vento Open-Meteo");
-  if(fora.length){
-    el("fontesTitulo").textContent=fora.length===1?"1 fonte fora do ar":fora.length+" fontes fora do ar";
-    el("fontesTexto").textContent="Fora agora: "+fora.join(", ")+". A confiança do aviso cai junto e a calma não pode ser concluída: sem leitura não é sem chuva.";
-  }else{
-    el("fontesTitulo").textContent="Todas as fontes respondendo";
-    el("fontesTexto").textContent="Chuva medida, aviso oficial, maré e previsão chegaram nesta coleta.";
-  }
+  const rows=[["Medido",medido,"medido"],["GFS",gfs,"gfs"],["ICON",icon,"icon"]];
+  const mx=Math.max(5,...rows.map(r=>r[1]||0));
+  el("cmpBars").innerHTML=rows.map(([nome,v,cls])=>
+    '<div class="cmp-row"><span>'+nome+'</span><div class="bar '+cls+'"><i style="width:'+(v==null?0:Math.min(100,v/mx*100))+'%"></i></div><span class="val">'+(v==null?"sem leitura":v.toFixed(1).replace(".",",")+" mm")+'</span></div>').join("");
+  // Semáforo das fontes
+  const cemEntries=(live.measured?.entries||[]).filter(e=>e.mm!=null);
+  const fontes=[
+    ["Alerta Rio",live.alerta_rio?.fresh&&stations.length?"ok":live.alerta_rio?.fresh?"sem":"bad"],
+    ["Cemaden",live.measured?.fresh&&cemEntries.length?"ok":live.measured?.fresh?"sem":"bad"],
+    ["COR",cor?.stage?"ok":"bad"],
+    ["Maré",live.tide_state?.current?"ok":"bad"],
+    ["Open-Meteo",live.forecast_error?"bad":surf?.speed_kmh!=null?"ok":"sem"],
+  ];
+  el("semaforo").innerHTML=fontes.map(([n,s])=>'<span class="'+s+'"><i></i>'+n+'</span>').join("");
 }
 function renderDashboard(){
   const live=state.live, cal=state.calibracao;
@@ -1289,41 +1301,34 @@ function renderDashboard(){
   const risk=live.hydrology?.flood_risk, fr=live.hydrology_forecast?.forecast_risk;
   const kpi=el("kpiRisk");
   if(live.hydrology?.available && risk?.risk_class){
-    kpi.className="kpi risk-"+risk.risk_class;
+    kpi.className="dash-card risk-"+risk.risk_class;
     el("kpiRiskValue").textContent=CLASS_LABEL[risk.risk_class]||risk.risk_class;
-    el("mapRiskChip").className="map-risk-chip "+risk.risk_class;el("mapRiskChip").textContent="Risco "+(CLASS_LABEL[risk.risk_class]||risk.risk_class);el("kpiRiskNote").textContent="Chuva medida · carga "+(risk.load_ratio!=null?risk.load_ratio.toFixed(2).replace(".",","):"—")+" da capacidade";
+    el("mapRiskChip").className="map-risk-chip "+risk.risk_class;el("mapRiskChip").textContent="Risco "+(CLASS_LABEL[risk.risk_class]||risk.risk_class);el("kpiRiskNote").textContent="carga "+(risk.load_ratio!=null?risk.load_ratio.toFixed(2).replace(".",","):"—")+" · chuva medida";
   }else if(fr?.risk_class){
-    kpi.className="kpi risk-"+fr.risk_class;
+    kpi.className="dash-card risk-"+fr.risk_class;
     el("kpiRiskValue").textContent=(CLASS_LABEL[fr.risk_class]||fr.risk_class)+" (previsão)";
-    el("kpiRiskNote").textContent="Estimativa sem medição: só previsão GFS, não é aviso e não dispara alarme";
+    el("kpiRiskNote").textContent="só previsão · sem medição";
   }else{
-    kpi.className="kpi";el("kpiRiskValue").textContent="Sem leitura";
-    el("kpiRiskNote").textContent="Fonte de chuva indisponível nesta coleta";
+    kpi.className="dash-card";el("kpiRiskValue").textContent="—";
+    el("kpiRiskNote").textContent="sem leitura de chuva";
   }
   const stations=(live.alerta_rio?.stations||[]).filter(s=>s.mm_1h!=null);
   if(stations.length){
     const mx=Math.max(...stations.map(s=>s.mm_1h));
-    el("kpiRain").textContent=mx.toFixed(1).replace(".",",")+" mm";
-    el("kpiRainNote").textContent="Maior leitura: "+(stations.find(s=>s.mm_1h===mx)?.name||"estação da bacia");
+    el("kpiRain").innerHTML=mx.toFixed(1).replace(".",",")+'<span class="unit"> mm</span>';
+    el("kpiRainNote").textContent=stations.find(s=>s.mm_1h===mx)?.name||"bacia";
   }else{
     el("kpiRain").textContent="—";
-    el("kpiRainNote").textContent="Alerta Rio sem leitura nesta coleta";
+    el("kpiRainNote").textContent="sem leitura · Alerta Rio fora";
   }
   const tide=live.tide_state?.current;
   if(tide){
-    el("kpiTide").textContent=tide.height_m.toFixed(2).replace(".",",")+" m";
+    el("kpiTide").innerHTML=tide.height_m.toFixed(2).replace(".",",")+'<span class="unit"> m</span>';
     el("kpiTideNote").textContent=(tide.phase||"")+(tide.next?" · "+tide.next.kind+" "+time.format(new Date(tide.next.time)):"");
   }
   const cor=live.cor_stage;
-  if(cor?.stage){el("kpiCor").textContent=cor.stage;el("kpiCorNote").textContent="COR Rio · confirma, não antecipa";}
+  if(cor?.stage){el("kpiCor").textContent=cor.stage.replace("Estágio ","");el("kpiCorNote").textContent="estágio da cidade"+(cor.since?" · desde "+time.format(new Date(cor.since)):"");}else{el("kpiCor").textContent="—";el("kpiCorNote").textContent="sem leitura do COR";}
   const arOk=!!live.alerta_rio?.fresh;
-  el("kpiSource").innerHTML=arOk?'<span class="src-ok">No ar</span>':'<span class="src-bad">Fora do ar</span>';
-  el("kpiSourceNote").textContent=arOk?"Alerta Rio respondendo":"Alerta Rio indisponível, usando reserva";
-  if(live.captured){
-    el("kpiCaptured").textContent=time.format(new Date(live.captured));
-    const ageMin=Math.max(0,Math.round((Date.now()-Date.parse(live.captured))/60000));
-    el("kpiCapturedNote").textContent=ageMin<=1?"Agora mesmo":"Há "+ageMin+" min · coleta a cada 5 min";
-  }
   const bars=el("stationBars");
   if(stations.length){
     const mx=Math.max(10,...stations.map(s=>s.mm_1h));
