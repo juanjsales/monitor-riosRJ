@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import sqlite3
 import sys
+import time
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlencode, urlsplit
@@ -99,13 +100,40 @@ def daily_forecast_comparison(day_start, samples, condition):
     return {"day": day_start.date().isoformat(), "cptec_condition": condition, "gfs_mm": totals}
 
 
-def get_json(url, params):
-    request = Request(url + "?" + urlencode(params), headers={"User-Agent": "MonitorFariaTimbo/1.0"})
-    with urlopen(request, timeout=15) as response:
-        data = json.load(response)
-    if isinstance(data, dict) and "error" in data:
-        raise ValueError(str(data["error"]))
-    return data
+def get_json(url, params, attempts=3, sleep=time.sleep):
+    """Consulta JSON com novas tentativas curtas antes de desistir."""
+    last_exc = None
+    for attempt in range(attempts):
+        if attempt:
+            sleep(attempt)
+        try:
+            request = Request(url + "?" + urlencode(params), headers={"User-Agent": "MonitorFariaTimbo/1.0"})
+            with urlopen(request, timeout=15) as response:
+                data = json.load(response)
+            if isinstance(data, dict) and "error" in data:
+                raise ValueError(str(data["error"]))
+            return data
+        except (OSError, ValueError) as exc:
+            last_exc = exc
+    raise last_exc
+
+
+def _safe_result(future, default, name):
+    """Fonte que quebra vira ausência rotulada, nunca morte da coleta."""
+    try:
+        return future.result()
+    except Exception as exc:
+        print(f"Fonte {name} falhou: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return default
+
+
+def _forecast_samples(future):
+    """Amostras da previsão ou vazio rotulado: coleta publica sem previsão."""
+    try:
+        return [point_samples(item) for item in future.result()], None
+    except Exception as exc:
+        print(f"Previsão Open-Meteo falhou: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return [{} for _ in POINTS], f"Previsão indisponível nesta coleta ({type(exc).__name__})"
 
 
 def point_parameters(variable):
@@ -273,7 +301,11 @@ def collect(*, compare_rain_sources=False):
         inea_fut = pool.submit(fetch_inea_optional)
         forecast_fut = pool.submit(precipitation, False)
         cptec_fut = pool.submit(fetch_cptec_condition, rio_today, tomorrow)
-        alerta_rio = alerta_fut.result()
+        alerta_rio = _safe_result(alerta_fut, {
+            "source": "Sistema Alerta Rio · Geo-Rio / COR", "published": None,
+            "fresh": False, "stations": [], "regional_stations": {},
+            "error": "Leituras do Alerta Rio indisponíveis",
+        }, "alerta_rio")
         has_recent_rain = alerta_rio.get("fresh") and any(
             station.get("mm_15m") is not None or station.get("mm_1h") is not None
             for station in alerta_rio.get("stations", [])
@@ -281,14 +313,14 @@ def collect(*, compare_rain_sources=False):
         cemaden_hourly_fut = None
         if compare_rain_sources or not has_recent_rain:
             cemaden_hourly_fut = pool.submit(fetch_hourly, captured, completed_only=has_recent_rain)
-        samples = [point_samples(item) for item in forecast_fut.result()]
-        measured = observed_fut.result()
-        cemaden_hourly = cemaden_hourly_fut.result() if cemaden_hourly_fut else []
-        cor_stage = cor_fut.result()
-        short_cmp = short_fut.result()
-        wind = wind_fut.result()
-        inea_data = inea_fut.result()
-        comparison = daily_forecast_comparison(day_start, samples, cptec_fut.result())
+        samples, forecast_error = _forecast_samples(forecast_fut)
+        measured = _safe_result(observed_fut, {"fresh": False, "entries": [], "error": "Cemaden indisponível"}, "cemaden")
+        cemaden_hourly = _safe_result(cemaden_hourly_fut, [], "cemaden_horario") if cemaden_hourly_fut else []
+        cor_stage = _safe_result(cor_fut, {"id": None, "stage": None, "error": "Estágio do COR indisponível"}, "cor")
+        short_cmp = _safe_result(short_fut, {"error": "Comparativo multi-modelo indisponível"}, "modelos")
+        wind = _safe_result(wind_fut, None, "vento")
+        inea_data = _safe_result(inea_fut, None, "inea")
+        comparison = daily_forecast_comparison(day_start, samples, _safe_result(cptec_fut, None, "cptec"))
 
     complete_hours = end + HOUR
     if captured != end:
@@ -302,17 +334,21 @@ def collect(*, compare_rain_sources=False):
     propagation = analyze_station_propagation(alerta_rio)
     neighbors = evaluate_neighbor_basins(alerta_rio, wind_data=wind, tide_info=tide_now, inea_data=inea_data)
     hydrology = evaluate_hydrology(alerta_rio, tide_now, wind_data=wind, cor_stage=cor_stage, neighbors=neighbors)
-    realtime = evaluate_realtime(
-        alerta_rio, measured, tide_now, tides, silent, cor_stage, captured,
-        wind_data=wind, propagation=propagation, neighbors=neighbors, hydrology=hydrology,
-    )
-    # Estimativa separada por chuva prevista: só vai ao payload; nunca entra em evaluate_realtime
+    # Previsão entra no aviso integrado só como antecipação rotulada:
+    # nunca vira aviso sozinha e nunca rebaixa oficial nem medição.
     try:
         hydrology_forecast = evaluate_forecast_hydrology(
             {point[0]: item for point, item in zip(POINTS, samples, strict=True)}, end, tide_now, wind)
     except Exception as exc:
         print(f"Estimativa por previsão falhou: {type(exc).__name__}", file=sys.stderr)
-        hydrology_forecast = {"schema": 1, "available": False, "reason": "Falha interna no cálculo da previsão."}
+        hydrology_forecast = {"schema": 1, "available": False,
+                              "reason": forecast_error or "Falha interna no cálculo da previsão."}
+    realtime = evaluate_realtime(
+        alerta_rio, measured, tide_now, tides, silent, cor_stage, captured,
+        cemaden_hourly=cemaden_hourly, hydrology_forecast=hydrology_forecast,
+        models_compare=short_cmp,
+        wind_data=wind, propagation=propagation, neighbors=neighbors, hydrology=hydrology,
+    )
 
     payload = {
         "captured": captured.isoformat(), "end": end.isoformat(),
@@ -322,7 +358,7 @@ def collect(*, compare_rain_sources=False):
             point[0]: readings_at(item, end)
             for point, item in zip(POINTS, samples, strict=True)
         },
-        "forecast": frames, "models_compare": short_cmp,
+        "forecast": frames, "forecast_error": forecast_error, "models_compare": short_cmp,
         "daily_forecast_comparison": comparison,
         "measured": measured, "cemaden_hourly": cemaden_hourly, "alerta_rio": alerta_rio, "cor_stage": cor_stage,
         "wind": wind, "propagation": propagation, "neighbors": neighbors, "hydrology": hydrology,
@@ -398,14 +434,17 @@ def _enrich_live_payload(live):
         live["hydrology"] = evaluate_hydrology(ar, tide_now, wind_data=wind, cor_stage=cor_stage, neighbors=live.get("neighbors"))
         hydro_upgraded = True
     rt = live.get("realtime")
-    if isinstance(rt, dict) and ("certainty" not in rt or hydro_upgraded):
+    if isinstance(rt, dict) and ("certainty" not in rt or "cruzamento" not in rt or hydro_upgraded):
         try:
             now = datetime.fromisoformat(live["captured"])
         except (KeyError, ValueError, TypeError):
             now = datetime.now(UTC)
         live["realtime"] = evaluate_realtime(
             ar, live.get("measured"), tide_now, live.get("tides"), live.get("silent"),
-            cor_stage, now, wind_data=wind, propagation=live.get("propagation"),
+            cor_stage, now, cemaden_hourly=live.get("cemaden_hourly"),
+            hydrology_forecast=live.get("hydrology_forecast"),
+            models_compare=live.get("models_compare"),
+            wind_data=wind, propagation=live.get("propagation"),
             neighbors=live.get("neighbors"), hydrology=live.get("hydrology"),
         )
     return live
