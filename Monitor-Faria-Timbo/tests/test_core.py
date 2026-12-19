@@ -447,7 +447,10 @@ class LivePayloadUpgradeTests(unittest.TestCase):
         live = self._live(hy)
         before = json.dumps(live, sort_keys=True)
         out = _enrich_live_payload(live)
-        self.assertEqual(json.dumps(out, sort_keys=True), before)
+        # Só ganha ultimos_bons (último dado bom p/ exibição com idade).
+        self.assertIn("ultimos_bons", out)
+        sem_novo = {k: v for k, v in out.items() if k != "ultimos_bons"}
+        self.assertEqual(json.dumps(sem_novo, sort_keys=True), before)
 
     def test_non_dict_hydrology_and_missing_alerta_rio_do_not_crash(self):
         for bad in ("x", [1]):
