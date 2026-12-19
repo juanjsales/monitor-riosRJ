@@ -55,7 +55,9 @@ def _summarize_group(label, stations):
     heavy = bool((m1h is not None and m1h >= 25.1) or (m15 is not None and m15 >= 10.0))
     active = bool((m1h is not None and m1h >= 5.1) or (m15 is not None and m15 >= 3.0) or saturated)
 
-    if heavy:
+    if m1h is None and m15 is None and m24 is None and m96 is None:
+        status = "sem_dado"  # sem telemetria não é "normal"
+    elif heavy:
         status = "critico"
     elif active:
         status = "elevado"
@@ -147,15 +149,15 @@ def evaluate_neighbor_basins(alerta_rio_data, wind_data=None, tide_info=None, in
     height_ok = isinstance(tide_height, (int, float)) and not isinstance(tide_height, bool)
     high_tide = "preamar" in tide_phase or (height_ok and tide_height >= 0.85)
     estuarine_confirm = bool(
-        (surge_risk in ("alto", "moderado") or high_tide) and (maracana["status"] != "normal" or inea_alert)
+        (surge_risk in ("alto", "moderado") or high_tide) and (maracana["status"] in ("elevado", "critico") or inea_alert)
     )
 
     notes = []
-    if maracana["status"] != "normal":
+    if maracana["status"] in ("elevado", "critico"):
         notes.append(
             f"Bacia do Maracanã/Mangue com chuva/saturação ({maracana['max_1h'] or 0:.1f} mm/1 h em {maracana['station_1h'] or 'vizinha'})."
         )
-    if acari["status"] != "normal":
+    if acari["status"] in ("elevado", "critico"):
         notes.append(
             f"Bacia do Acari ativa na Zona Norte ({acari['max_1h'] or 0:.1f} mm/1 h em {acari['station_1h'] or 'vizinha'})."
         )
@@ -164,9 +166,12 @@ def evaluate_neighbor_basins(alerta_rio_data, wind_data=None, tide_info=None, in
     if inea_alert:
         notes.append("Estação fluviométrica vizinha do INEA em nível elevado/alerta.")
 
+    sem_telemetria = maracana["status"] == "sem_dado" and acari["status"] == "sem_dado"
     summary = (
         " ".join(notes)
         if notes
+        else "Bacias vizinhas sem telemetria nesta coleta: nada a concluir sobre Maracanã/Mangue e Acari."
+        if sem_telemetria
         else "Bacias vizinhas (Maracanã/Mangue e Acari) sem chuva intensa ou saturação regional no momento."
     )
 

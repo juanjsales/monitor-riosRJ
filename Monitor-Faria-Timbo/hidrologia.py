@@ -546,7 +546,7 @@ def evaluate_forecast_hydrology(samples_by_point, end, tide_state=None, wind_dat
         },
         "limitation": (
             "Estimativa separada, baseada em previsão horária do modelo GFS (não em chuva medida): "
-            "não capta pancadas curtas e localizadas e não alimenta o risco em tempo real nem os alertas. "
+            "não capta pancadas curtas e localizadas; entra no aviso só como antecipação rotulada, nunca sozinha. "
             "Classe qualitativa, sem calibração estatística."
         ),
     }

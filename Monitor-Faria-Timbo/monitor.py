@@ -327,13 +327,14 @@ def ultimos_bons(anterior, atual, captured):
         bons["risco_cheia"] = {"risk_class": risk["risk_class"],
                                "load_ratio": risk.get("load_ratio"),
                                "base": "chuva medida", "em": em}
-    else:
-        _hf = atual.get("hydrology_forecast") if isinstance(atual.get("hydrology_forecast"), dict) else {}
-        fr = _hf.get("forecast_risk") if isinstance(_hf.get("forecast_risk"), dict) else {}
-        if fr.get("risk_class"):
-            bons["risco_cheia"] = {"risk_class": fr["risk_class"],
-                                   "load_ratio": fr.get("load_ratio"),
-                                   "base": "chuva prevista", "em": em}
+    # Risco previsto fica em chave própria: nunca sobrescreve o último
+    # risco medido nem troca a base em silêncio quando a fonte cai.
+    _hf = atual.get("hydrology_forecast") if isinstance(atual.get("hydrology_forecast"), dict) else {}
+    fr = _hf.get("forecast_risk") if isinstance(_hf.get("forecast_risk"), dict) else {}
+    if fr.get("risk_class"):
+        bons["risco_previsto"] = {"risk_class": fr["risk_class"],
+                                  "load_ratio": fr.get("load_ratio"),
+                                  "base": "chuva prevista", "em": em}
     _mc = atual.get("models_compare") if isinstance(atual.get("models_compare"), dict) else {}
     mc = _mc.get("hourly") if isinstance(_mc.get("hourly"), dict) else {}
     times = mc.get("time") or []
@@ -422,6 +423,20 @@ def collect(*, compare_rain_sources=False):
         print(f"Estimativa por previsão falhou: {type(exc).__name__}", file=sys.stderr)
         hydrology_forecast = {"schema": 1, "available": False,
                               "reason": forecast_error or "Falha interna no cálculo da previsão."}
+    anterior = _payload_anterior()
+    if not cor_stage.get("stage"):
+        # COR fora do ar não rebaixa aviso oficial: segura o último estágio
+        # por até 2 h, rotulado como mantido.
+        ub_cor = ((anterior or {}).get("ultimos_bons") or {}).get("cor") or {}
+        try:
+            idade_cor = (captured - datetime.fromisoformat(str(ub_cor.get("em")).replace("Z", "+00:00"))).total_seconds() / 60
+        except (ValueError, TypeError):
+            idade_cor = None
+        if ub_cor.get("stage") and idade_cor is not None and idade_cor <= 120:
+            cor_stage = {"id": ub_cor.get("id"), "stage": ub_cor["stage"],
+                         "since": ub_cor.get("since"), "message": "", "message2": "",
+                         "mantido": True, "mantido_idade_min": round(idade_cor),
+                         "error": "Estágio do COR mantido da última leitura, fonte fora do ar"}
     realtime = evaluate_realtime(
         alerta_rio, measured, tide_now, tides, silent, cor_stage, captured,
         cemaden_hourly=cemaden_hourly, hydrology_forecast=hydrology_forecast,
@@ -445,7 +460,9 @@ def collect(*, compare_rain_sources=False):
         "tides": tides, "tide_state": tide_now,
         "tide_source": tide_source, "silent": silent, "realtime": realtime,
     }
-    payload["ultimos_bons"] = ultimos_bons(_payload_anterior(), payload, captured)
+    from previos import aplicar_histerese
+    payload["realtime"] = aplicar_histerese(realtime, anterior, captured)
+    payload["ultimos_bons"] = ultimos_bons(anterior, payload, captured)
     cutoff = (captured - timedelta(days=RETENTION_DAYS)).isoformat()
     station_rows = [
         ("alerta_rio", st["id"], st["reading_time"], payload["captured"],
@@ -520,7 +537,7 @@ def _enrich_live_payload(live):
             cap = datetime.now(UTC)
         live["ultimos_bons"] = ultimos_bons(None, live, cap)
     rt = live.get("realtime")
-    if isinstance(rt, dict) and ("certainty" not in rt or "cruzamento" not in rt or hydro_upgraded):
+    if isinstance(rt, dict) and ("certainty" not in rt or "cruzamento" not in rt or hydro_upgraded) and not rt.get("mantido"):
         try:
             now = datetime.fromisoformat(live["captured"])
         except (KeyError, ValueError, TypeError):

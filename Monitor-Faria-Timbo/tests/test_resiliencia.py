@@ -8,7 +8,7 @@ from unittest import mock
 import alerta_rio
 import monitor
 from cor_status import parse_cor_stage
-from previos import evaluate_realtime
+from previos import aplicar_histerese, evaluate_realtime
 
 NOW = datetime(2026, 12, 19, 21, 15, tzinfo=timezone.utc)
 PAINEL = Path(__file__).resolve().parent.parent / "painel.html"
@@ -334,3 +334,69 @@ class UltimoDadoBomTest(unittest.TestCase):
         self.assertIn("carga do canal", html)
         self.assertIn("entrada: medido × previsão", html)
         self.assertNotIn("⚠ Risco do modelo", html)
+
+
+class HistereseFonteForaTest(unittest.TestCase):
+    """Fonte que cai não derruba nível nem risco de uma vez."""
+
+    def _anterior_atencao(self, minutos_atras=15):
+        from datetime import timedelta
+        em = (NOW - timedelta(minutes=minutos_atras)).isoformat()
+        return {"captured": em, "realtime": {"level": "atencao"},
+                "ultimos_bons": {"chuva_medida": {"mm_1h": 21.2, "em": em}}}
+
+    def test_fonte_cai_tres_coletas_mantem_atencao_nao_recente(self):
+        anterior = self._anterior_atencao(15)
+        for _ in range(3):
+            rt = evaluate_realtime(ar_fora(), cem_sem_leitura(), None, [], {"matches": []},
+                                   {"id": 2, "stage": "Estágio 2"}, NOW)
+            rt = aplicar_histerese(rt, anterior, NOW)
+            self.assertEqual(rt["level"], "atencao")
+            self.assertTrue(rt["mantido"])
+            self.assertIn("mantido da última leitura há 15 min", rt["conclusao"])
+            anterior = {**anterior, "realtime": rt}
+
+    def test_fonte_volta_fraca_desce_com_dado_fresco(self):
+        ar_fraco = {"fresh": True, "stations": [
+            {"id": "13", "name": "Piedade", "mm_15m": 0.0, "mm_1h": 0.0,
+             "mm_4h": 1.0, "mm_24h": 5.0, "mm_96h": 20.0}]}
+        rt = evaluate_realtime(ar_fraco, cem_sem_leitura(), None, [], {"matches": []},
+                               {"id": 1, "stage": "Estágio 1"}, NOW)
+        rt = aplicar_histerese(rt, self._anterior_atencao(15), NOW)
+        self.assertEqual(rt["level"], "normal")
+        self.assertFalse(rt.get("mantido"))
+
+    def test_depois_da_janela_desce_em_degrau(self):
+        rt = evaluate_realtime(ar_fora(), cem_sem_leitura(), None, [], {"matches": []},
+                               {"id": 2, "stage": "Estágio 2"}, NOW)
+        rt = aplicar_histerese(rt, self._anterior_atencao(90), NOW)
+        self.assertEqual(rt["level"], "observacao")
+
+    def test_risco_previsto_nao_sobrescreve_risco_medido(self):
+        anterior = {"ultimos_bons": {"risco_cheia": {
+            "risk_class": "alto", "load_ratio": 1.1, "base": "chuva medida",
+            "em": NOW.isoformat()}}}
+        atual = {"hydrology": {"available": False},
+                 "hydrology_forecast": {"forecast_risk": {"risk_class": "baixo", "load_ratio": 0.0}}}
+        bons = monitor.ultimos_bons(anterior, atual, NOW)
+        self.assertEqual(bons["risco_cheia"]["risk_class"], "alto")
+        self.assertEqual(bons["risco_cheia"]["base"], "chuva medida")
+        self.assertEqual(bons["risco_previsto"]["risk_class"], "baixo")
+
+    def test_vizinhas_sem_telemetria_nao_dizem_normal(self):
+        from bacias_vizinhas import evaluate_neighbor_basins
+        nb = evaluate_neighbor_basins(ar_fora())
+        self.assertEqual(nb["maracana_mangue"]["status"], "sem_dado")
+        self.assertIn("sem telemetria", nb["summary"])
+        self.assertNotIn("sem chuva intensa", nb["summary"])
+
+    def test_calibracao_sem_fonte_nao_e_observacao_valida(self):
+        import calibracao
+        payload = {"captured": NOW.isoformat(), "hydrology": {"available": False, "reason": "fora"},
+                   "alerta_rio": {"fresh": False, "error": "fora",
+                                  "stations": [{"name": "Piedade", "mm_15m": 20.0, "mm_1h": 30.0}]},
+                   "realtime": {"level": "atencao"}}
+        amostra = calibracao.sample_from_payload(payload)
+        self.assertEqual(amostra[1], 0)       # available
+        self.assertIsNone(amostra[2])         # classe
+        self.assertEqual(amostra[13], 0)      # gatilho: leitura velha não conta

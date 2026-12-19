@@ -1208,7 +1208,7 @@ function maybeNotify(rt, quality) {
       !("Notification" in window) || Notification.permission!=="granted")return;
   const cert=rt.certainty||{};
   const early=rt.level==="observacao" && cert.notify_early;
-  const shouldNotify=rt.level==="atencao" || rt.level==="critico" || early;
+  const shouldNotify=!rt.mantido && (rt.level==="atencao" || rt.level==="critico" || early);
   const key=rt.level+(early?":early":"");
   if(shouldNotify && state.lastNotifiedLevel!==key){
     state.lastNotifiedLevel=key;
@@ -1278,7 +1278,7 @@ function renderAvisoClaro(live){
   if(integrado.models_divergent)chips.push("GFS ≠ ICON");
   if(integrado.confidence)chips.push("confiança "+String(integrado.confidence).toLowerCase());
   const ub=live.ultimos_bons||{};
-  const velhos=(integrado.missing||[]).map(n=>n==="chuva medida"?ub.chuva_medida:n==="COR"?ub.cor:null).filter(Boolean);
+  const velhos=(integrado.missing||[]).map(n=>n==="Chuva medida"?ub.chuva_medida:n==="Aviso oficial (COR)"?ub.cor:null).filter(Boolean);
   if(velhos.length)chips.push("⏳ mostrando "+seloVelho(velhos[0].em));
   else if(idadeMin(live.captured)>10)chips.push("⏳ coleta "+idadeTxt(live.captured)+" · não é recente");
   el("statusChips").innerHTML=chips.map(c=>"<span>"+c+"</span>").join("");
@@ -1346,14 +1346,14 @@ function renderDashboard(){
     kpi.className="dash-card risk-"+risk.risk_class;
     el("kpiRiskValue").textContent=CLASS_LABEL[risk.risk_class]||risk.risk_class;
     el("mapRiskChip").className="map-risk-chip "+risk.risk_class;el("mapRiskChip").textContent="Cheia "+(CLASS_LABEL[risk.risk_class]||risk.risk_class);el("kpiRiskNote").textContent="carga do canal "+(risk.load_ratio!=null?risk.load_ratio.toFixed(2).replace(".",","):"—")+" · chuva medida";
+  }else if(ub.risco_cheia){
+    kpi.className="dash-card velho risk-"+ub.risco_cheia.risk_class;
+    el("kpiRiskValue").textContent=CLASS_LABEL[ub.risco_cheia.risk_class]||ub.risco_cheia.risk_class;
+    el("kpiRiskNote").textContent="chuva medida · "+seloVelho(ub.risco_cheia.em);
   }else if(fr?.risk_class){
     kpi.className="dash-card risk-"+fr.risk_class;
     el("kpiRiskValue").textContent=(CLASS_LABEL[fr.risk_class]||fr.risk_class)+" (previsão)";
     el("kpiRiskNote").textContent="cheia prevista · entrada: chuva prevista";
-  }else if(ub.risco_cheia){
-    kpi.className="dash-card velho risk-"+ub.risco_cheia.risk_class;
-    el("kpiRiskValue").textContent=CLASS_LABEL[ub.risco_cheia.risk_class]||ub.risco_cheia.risk_class;
-    el("kpiRiskNote").textContent=seloVelho(ub.risco_cheia.em);
   }else{
     kpi.className="dash-card";el("kpiRiskValue").textContent="—";
     el("kpiRiskNote").textContent="sem leitura de chuva";

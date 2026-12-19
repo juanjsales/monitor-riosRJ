@@ -59,6 +59,8 @@ def _num(value):
 
 
 def _trigger(alerta_rio):
+    if not (alerta_rio or {}).get("fresh"):
+        return 0  # leitura velha não é observação válida para calibração
     for station in (alerta_rio or {}).get("stations") or []:
         name = (station.get("name") or "").strip().lower()
         if name not in TRIGGER_STATIONS:
