@@ -422,10 +422,92 @@ def evaluate_realtime(
     if cor_id >= 2:
         reasons.append(f"Cidade em {(cor_stage or {}).get('stage')} pelo COR Rio.")
 
+    # Cartão "Por quê?": 3 a 5 linhas curtas, determinísticas, só com os
+    # fatores que realmente pesaram no nível atual. Fator calmo não entra
+    # como motivo de risco alto. Estrutura pronta para uma camada de IA
+    # opcional apenas reescrever o texto depois, nunca decidir o nível.
+    def _mm(value):
+        return f"{value:.1f}".replace(".", ",")
+
+    por_que = []
+    elevado = level in ("atencao", "critico")
+    if not has_recent_measured:
+        por_que.append("⏳ sem leitura recente de chuva · fonte fora do ar")
+    elif elevado or level == "observacao":
+        if max_4h is not None and max_4h >= 25.0:
+            por_que.append(f"🌧 {_mm(max_4h)} mm em 4 h · {st_4h}")
+        elif max_1h is not None and max_1h >= 5.1:
+            por_que.append(f"🌧 {_mm(max_1h)} mm em 1 h · {st_1h}")
+        elif max_hourly_cem is not None and max_hourly_cem >= 5.1:
+            por_que.append(f"🌧 {_mm(max_hourly_cem)} mm em 1 h · reserva Cemaden")
+        elif light_now and max_1h is not None:
+            por_que.append(f"🌧 chuva leve medida · {_mm(max_1h)} mm em 1 h · {st_1h}")
+        if max_15m is not None and max_15m >= 10.0:
+            por_que.append(f"🌧 pico de {_mm(max_15m)} mm em 15 min · {st_15m}")
+        if saturated or (elevado and max_96h is not None and max_96h >= 75.0):
+            por_que.append(f"💧 solo encharcado · {_mm(max_96h)} mm em 96 h · {st_96h}"
+                           if max_96h is not None else
+                           f"💧 solo encharcado · {_mm(max_24h_ar)} mm em 24 h · {st_24h_ar}")
+    if cor_id >= 2 and (cor_stage or {}).get("stage"):
+        por_que.append(f"🏛 COR {(cor_stage or {}).get('stage')} · aviso oficial")
+    if hydro_avail and hydro_load >= RISK_MODERATE_LOAD:
+        por_que.append(f"🌊 modelo de cheia · carga {hydro_load:.2f}".replace(".", ",")
+                       + " da capacidade do canal")
+    if near_high_tide and current_tide:
+        proxima = next((e for e in tides_24h or [] if e.get("kind") == "preamar"), None)
+        if proxima:
+            hora = datetime.fromisoformat(proxima["time"]).strftime("%Hh%M")
+            por_que.append(f"🌊 maré {current_tide['phase']} · preamar "
+                           f"{proxima['height']:.1f}".replace(".", ",") + f" m às {hora}")
+        else:
+            por_que.append(f"🌊 maré {current_tide['phase']} · "
+                           f"{current_tide['height_m']:.2f}".replace(".", ",") + " m")
+    if surge_risk == "alto":
+        por_que.append("💨 vento empilhando água na baía · foz restrita")
+    if models_divergent and level != "normal":
+        por_que.append("🔀 GFS e ICON divergem na previsão · confiança menor")
+    if forecast_sev == "atencao" and not has_recent_measured:
+        por_que.append("🔮 previsão indica cheia, sem medição para confirmar")
+    if level == "normal":
+        if max_1h is not None:
+            por_que.append(f"🌧 sem chuva significativa · maior leitura {_mm(max_1h)} mm em 1 h")
+        if (cor_stage or {}).get("stage"):
+            por_que.append(f"🏛 COR {(cor_stage or {}).get('stage')} · sem aviso oficial")
+        if hydro_avail:
+            por_que.append(f"🌊 modelo de cheia · carga {hydro_load:.2f}".replace(".", ",")
+                           + " da capacidade do canal")
+        if current_tide and not near_high_tide:
+            por_que.append(f"🌊 maré {current_tide['phase']} · saída livre para a baía")
+    por_que = por_que[:5]
+
+    # Conclusão integrada em uma frase: o que significa agora, onde e em
+    # que janela. Determinística do nível, carga, maré e idade dos dados;
+    # é conclusão do monitor, nunca aviso oficial da Prefeitura.
+    confianca = certainty["label"].lower()
+    if level == "critico":
+        conclusao = ("canal no limite, transbordamento provável nos trechos baixos "
+                     f"da bacia nas próximas 1–2 h (confiança {confianca}).")
+    elif level == "atencao":
+        conclusao = ("risco de alagamento nos pontos baixos da bacia "
+                     f"nas próximas 1–2 h (confiança {confianca}).")
+    elif level == "observacao" and not has_recent_measured:
+        conclusao = ("sem sinal de cheia confirmado agora, mas a fonte de chuva "
+                     "está fora, então não dá para confirmar calma.")
+    elif level == "observacao":
+        conclusao = ("sem sinal forte de cheia agora, mas vale acompanhar "
+                     f"a bacia nas próximas horas (confiança {confianca}).")
+    elif level == "indisponivel":
+        conclusao = ("sem dados suficientes para concluir: a fonte de chuva "
+                     "está fora e calma não pode ser afirmada.")
+    else:
+        conclusao = f"sem sinal de cheia agora na bacia (confiança {confianca})."
+
     return {
         "level": level,
         "label": label,
         "reasons": reasons,
+        "por_que": por_que,
+        "conclusao": conclusao,
         "raining_now": bool(light_now),
         "has_recent_measured": has_recent_measured,
         "cruzamento": cruzamento,

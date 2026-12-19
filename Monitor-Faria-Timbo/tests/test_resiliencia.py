@@ -198,6 +198,53 @@ class AlertaRioRetryTest(unittest.TestCase):
         self.assertTrue(all("Mozilla" in ua for ua in calls))
 
 
+class PorQueTest(unittest.TestCase):
+    """Cartão 'Por quê?' determinístico: só fatores que pesaram."""
+
+    def test_risco_alto_lista_fatores_que_pesaram(self):
+        ar = {"fresh": True, "stations": [
+            {"id": "10", "name": "Madureira", "mm_15m": 2.0, "mm_1h": 8.0,
+             "mm_4h": 35.6, "mm_24h": 35.6, "mm_96h": 95.0}]}
+        tide = {"current": {"phase": "enchente", "height_m": 0.9}}
+        tides = [{"time": "2026-12-19T23:29:00-03:00", "height": 1.1, "kind": "preamar"}]
+        hydro = {"available": True, "flood_risk": {"load_ratio": 1.1, "risk_label": "Alto"}}
+        rt = evaluate_realtime(ar, cem_sem_leitura(), tide, tides, {"matches": []},
+                               {"id": 2, "stage": "Estágio 2"}, NOW, hydrology=hydro)
+        self.assertEqual(rt["level"], "atencao")
+        texto = "\n".join(rt["por_que"])
+        self.assertIn("35,6 mm em 4 h · Madureira", texto)
+        self.assertIn("solo encharcado · 95,0 mm em 96 h", texto)
+        self.assertIn("COR Estágio 2", texto)
+        self.assertIn("preamar 1,1 m às 23h29", texto)
+        self.assertLessEqual(len(rt["por_que"]), 5)
+        self.assertIn("risco de alagamento nos pontos baixos", rt["conclusao"])
+        self.assertIn("1–2 h", rt["conclusao"])
+
+    def test_observacao_fonte_fora_explica_sem_falsa_calma(self):
+        rt = evaluate_realtime(ar_fora(), cem_sem_leitura(), None, [], {"matches": []},
+                               {"id": 2, "stage": "Estágio 2"}, NOW)
+        self.assertEqual(rt["level"], "observacao")
+        texto = "\n".join(rt["por_que"])
+        self.assertIn("sem leitura recente", texto)
+        self.assertIn("COR Estágio 2", texto)
+        self.assertNotIn("sem chuva significativa", texto)
+        self.assertIn("não dá para confirmar calma", rt["conclusao"])
+
+    def test_normal_explica_calma_com_numero(self):
+        ar = {"fresh": True, "stations": [
+            {"id": "13", "name": "Piedade", "mm_15m": 0.0, "mm_1h": 0.0,
+             "mm_4h": 0.0, "mm_24h": 0.0, "mm_96h": 10.0}]}
+        tide = {"current": {"phase": "vazante", "height_m": 0.4}}
+        rt = evaluate_realtime(ar, cem_sem_leitura(), tide, [], {"matches": []},
+                               {"id": 1, "stage": "Estágio 1"}, NOW)
+        self.assertEqual(rt["level"], "normal")
+        texto = "\n".join(rt["por_que"])
+        self.assertIn("sem chuva significativa", texto)
+        self.assertIn("COR Estágio 1", texto)
+        self.assertNotIn("encharcado", texto)
+        self.assertIn("sem sinal de cheia agora", rt["conclusao"])
+
+
 class PainelDashboardTest(unittest.TestCase):
     """Feedback de Juan (19/12/2026): dashboard visual, cor e número primeiro."""
 
@@ -207,6 +254,7 @@ class PainelDashboardTest(unittest.TestCase):
 
     def test_dashboard_no_topo(self):
         for ident in ("dashboardTopo", "avisoIntegrado", "statusWord", "statusChips",
+                      "porQue", "porQueLista", "conclusaoMonitor",
                       "kpiRain", "kpiCor", "kpiTide", "kpiWind", "kpiRiskValue",
                       "cmpBars", "semaforo", "fontesStatus"):
             self.assertIn(f'id="{ident}"', self.html, ident)

@@ -184,6 +184,12 @@ main .overview{overflow:visible}
 .status-banner .status-phrase{display:block;font-size:clamp(14px,2vw,17px);font-weight:650;opacity:.95}
 .status-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .status-chips span{background:#00000038;border:1px solid #ffffff55;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700}
+.por-que{background:linear-gradient(160deg,#122636,#0d1a28);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin:0 0 10px}
+.por-que small{display:block;text-transform:uppercase;letter-spacing:.1em;font-size:10.5px;color:var(--muted);font-weight:800;margin-bottom:6px}
+.por-que ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.por-que li{font-size:15px;font-weight:650;line-height:1.35}
+.por-que .conclusao{font-size:16.5px;font-weight:800;line-height:1.35;margin:0 0 8px}
+.por-que .conclusao small{display:inline;text-transform:none;letter-spacing:0;font-size:12px}
 .dash-cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:0 0 10px}
 @media(max-width:980px){.dash-cards{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:600px){.dash-cards{grid-template-columns:repeat(2,1fr)}.dash-cards .dash-card:last-child{grid-column:span 2}}
@@ -248,6 +254,11 @@ details.como-funciona .dash{margin-top:0}
       <span class="status-word" id="statusWord">…</span>
       <span class="status-phrase" id="avisoIntegradoTitulo">Consultando…</span>
       <div class="status-chips" id="statusChips"></div>
+    </div>
+    <div class="por-que" id="porQue" aria-label="Por que o monitor está neste nível">
+      <small>Por quê?</small>
+      <p class="conclusao" id="conclusaoMonitor">Consultando…</p>
+      <ul id="porQueLista"><li>Consultando…</li></ul>
     </div>
     <div class="dash-cards">
       <div class="dash-card" id="cardRain"><small>🌧 Chuva medida · 1 h</small><b id="kpiRain">—</b><span id="kpiRainNote">Alerta Rio</span></div>
@@ -1271,6 +1282,15 @@ function renderAvisoClaro(live){
   if(velhos.length)chips.push("⏳ mostrando "+seloVelho(velhos[0].em));
   else if(idadeMin(live.captured)>10)chips.push("⏳ coleta "+idadeTxt(live.captured)+" · não é recente");
   el("statusChips").innerHTML=chips.map(c=>"<span>"+c+"</span>").join("");
+  // Cartão "Por quê?": linhas determinísticas dos dados calculados.
+  const motivos=[...(rt?.por_que||[])];
+  if(velhos.length&&motivos.length<5)motivos.push("⏳ última leitura "+idadeTxt(velhos[0].em)+" · não é recente");
+  else if(idadeMin(live.captured)>10&&motivos.length<5)motivos.push("⏳ coleta "+idadeTxt(live.captured)+" · não é recente");
+  el("conclusaoMonitor").innerHTML="Conclusão do monitor: "+
+    String(rt?.conclusao||"aguardando a próxima coleta.").replace(/[<>&]/g,"")+
+    ' <small>(não é aviso oficial da Prefeitura)</small>';
+  el("porQueLista").innerHTML=(motivos.length?motivos.slice(0,5):["Sem fatores ativos nesta coleta."])
+    .map(m=>"<li>"+String(m).replace(/[<>&]/g,"")+"</li>").join("");
   // Cartão COR
   const corNum=parseInt((cor?.stage||"").match(/\d+/)?.[0]||"0",10);
   el("cardCor").className="dash-card"+(corNum?" cor-"+corNum:"");
