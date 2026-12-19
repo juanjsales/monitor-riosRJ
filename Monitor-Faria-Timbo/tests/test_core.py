@@ -431,7 +431,7 @@ class LivePayloadUpgradeTests(unittest.TestCase):
             "cor_stage": {"id": 1},
             "neighbors": {},
             "hydrology": hydrology,
-            "realtime": {"level": "normal", "certainty": {"score": 0}, "reasons": []},
+            "realtime": {"level": "normal", "certainty": {"score": 0}, "reasons": [], "cruzamento": {"signals": []}},
         }
 
     def test_legacy_snapshot_is_upgraded_and_realtime_recomputed(self):
@@ -590,7 +590,7 @@ class ForecastHydrologyTests(unittest.TestCase):
 
 
 class CollectForecastIsolationTests(unittest.TestCase):
-    def test_forecast_never_reaches_realtime_or_previos(self):
+    def test_forecast_enters_only_as_anticipation_never_as_warning(self):
         import tempfile
         from unittest import mock
         import monitor
@@ -636,8 +636,11 @@ class CollectForecastIsolationTests(unittest.TestCase):
         self.assertTrue(payload["hydrology_forecast"]["available"])
         self.assertIn(payload["hydrology_forecast"]["forecast_risk"]["risk_class"], ("alto", "muito_alto"))
         self.assertIs(seen["kwargs"]["hydrology"], payload["hydrology"])
-        self.assertNotIn("hydrology_forecast", json.dumps([seen["args"], seen["kwargs"]], default=str))
-        self.assertNotIn("forecast_risk", json.dumps([seen["args"], seen["kwargs"]], default=str))
+        # Integração pedida por Juan (19/12/2026): previsão entra no aviso
+        # integrado só como antecipação rotulada, sem virar aviso sozinha.
+        self.assertIn("hydrology_forecast", seen["kwargs"])
+        self.assertEqual(payload["realtime"]["level"], "observacao")
+        self.assertIn("sem medição para confirmar", payload["realtime"]["label"])
         self.assertTrue(previos, "o cenário precisa gravar linhas em previos para o teste não ser vazio")
         for row in previos:
             self.assertNotIn("hydrology_forecast", row)

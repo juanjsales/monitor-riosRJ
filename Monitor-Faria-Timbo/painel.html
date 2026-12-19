@@ -101,6 +101,21 @@ dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:#050
 main{height:auto;display:block}
 .layout{grid-template-areas:"sidebar map";align-items:start}.map{height:clamp(420px,62vh,640px)}@media(max-width:720px){.map{height:380px}}
 main .overview{overflow:visible}
+.aviso-integrado{grid-column:1/-1;background:linear-gradient(160deg,#16293a,#0d1a28);border:1px solid var(--line);border-left:6px solid var(--ok);border-radius:14px;padding:14px 16px}
+.aviso-integrado.observacao{border-left-color:#58a6ff}.aviso-integrado.atencao{border-left-color:var(--warn)}
+.aviso-integrado.critico{border-left-color:var(--crit)}.aviso-integrado.indisponivel{border-left-color:var(--line)}
+.aviso-integrado small{display:block;text-transform:uppercase;letter-spacing:.1em;font-size:10.5px;color:var(--muted);font-weight:700}
+.aviso-integrado b{display:block;font-size:clamp(19px,2.2vw,26px);margin:4px 0 3px;letter-spacing:-.02em}
+.aviso-integrado p{font-size:12.5px;color:var(--muted);line-height:1.5}
+.aviso-claro{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 12px}
+@media(max-width:900px){.aviso-claro{grid-template-columns:1fr}}
+.aviso-bloco{background:linear-gradient(160deg,#122636,#0d1a28);border:1px solid var(--line);border-left:5px solid var(--line);border-radius:14px;padding:12px 14px;min-width:0}
+.aviso-bloco small{display:block;text-transform:uppercase;letter-spacing:.1em;font-size:10.5px;color:var(--muted);font-weight:700}
+.aviso-bloco b{display:block;font-size:clamp(16px,1.6vw,20px);margin:4px 0 3px;letter-spacing:-.02em}
+.aviso-bloco p{font-size:12px;color:var(--muted);line-height:1.45}
+.aviso-bloco.oficial{border-left-color:var(--gold)}.aviso-bloco.oficial.grave{border-left-color:var(--crit)}
+.aviso-bloco.estimativa{border-left-color:var(--water)}.aviso-bloco.fontes{border-left-color:#8a6b24}
+.aviso-bloco .cruz{margin-top:6px;color:var(--text)}
 .kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin:0 0 12px}
 @media(max-width:1100px){.kpis{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:600px){.kpis{grid-template-columns:repeat(2,1fr)}}
@@ -176,6 +191,29 @@ main .overview{overflow:visible}
     </div>
   </header>
 
+  <section class="aviso-claro" id="avisoClaro" aria-label="Aviso integrado e como cada fonte e modelo entrou nele">
+    <div class="aviso-integrado" id="avisoIntegrado" aria-live="polite">
+      <small>Aviso integrado da bacia</small>
+      <b id="avisoIntegradoTitulo">Integrando fontes e modelos…</b>
+      <p id="avisoIntegradoTexto">Um aviso só, formado pelo cruzamento da chuva medida, do aviso oficial do COR, da maré, do vento e dos modelos. Abaixo, como cada um entrou nele.</p>
+    </div>
+    <div class="aviso-bloco oficial" id="avisoOficial">
+      <small>Aviso oficial da Prefeitura</small>
+      <b id="avisoOficialTitulo">Consultando o COR…</b>
+      <p id="avisoOficialTexto">Este é o aviso oficial da cidade, decidido pelo Centro de Operações Rio. Não é cálculo nosso.</p>
+    </div>
+    <div class="aviso-bloco estimativa" id="nossaEstimativa">
+      <small>Nossa estimativa para a bacia</small>
+      <b id="nossaEstimativaTitulo">Calculando…</b>
+      <p id="nossaEstimativaTexto">Estimativa do monitor para o Faria–Timbó. Não é aviso oficial.</p>
+      <p class="cruz" id="cruzamentoTexto"></p>
+    </div>
+    <div class="aviso-bloco fontes" id="fontesStatus">
+      <small>Fontes de dados</small>
+      <b id="fontesTitulo">Consultando…</b>
+      <p id="fontesTexto">Quando uma fonte cai, a confiança cai junto: sem leitura não é sem chuva.</p>
+    </div>
+  </section>
   <section class="kpis" id="kpis" aria-label="Indicadores do monitor">
     <div class="kpi" id="kpiRisk"><small>Risco de cheia agora</small><b id="kpiRiskValue">—</b><span id="kpiRiskNote">Aguardando coleta</span></div>
     <div class="kpi"><small>Chuva na bacia · 1 h</small><b id="kpiRain">—</b><span id="kpiRainNote">Alerta Rio, estações da bacia</span></div>
@@ -1067,7 +1105,7 @@ function diagnosisQuality(live) {
     [live?.tide_state?.current,"maré de Ilha Fiscal"],
     [wind?.level_700hpa?.regime && wind.level_700hpa.regime!=="indisponivel","fluxo de nuvens"],
     [wind?.surface?.speed_kmh != null,"vento de superfície"],
-    [live?.cor_stage?.id,"estágio do COR"],
+    [live?.cor_stage?.stage,"estágio do COR"],
   ].filter(([available])=>!available).map(([,name])=>name);
   const stale = !!live && (state.disconnected || state.error ||
     !fresh(live.captured,2*(state.intervalSeconds||300)/60));
@@ -1153,9 +1191,101 @@ function updateDailyForecast(past, point){
 
 
 const CLASS_LABEL={baixo:"Baixo",moderado:"Moderado",alto:"Alto",muito_alto:"Muito alto"};
+
+function renderAvisoClaro(live){
+  if(!live)return;
+  const cor=live.cor_stage, rt=live.realtime, cruz=rt?.cruzamento;
+  let integrado=rt?.aviso_integrado;
+  if(!integrado){
+    // Coletas antigas, sem aviso integrado no estado: integra aqui mesmo a
+    // partir dos campos crus, sem falsa calma e sem rebaixar sinal grave.
+    const corNum=parseInt((cor?.stage||"").match(/\d+/)?.[0]||"0",10);
+    const stations=(live.alerta_rio?.stations||[]).filter(st=>st.mm_1h!=null);
+    const maxRain=stations.length?Math.max(...stations.map(st=>st.mm_1h)):null;
+    const semMedicao=!live.alerta_rio?.fresh||maxRain==null;
+    let level="normal",label="Normal · sem chuva significativa medida";
+    if(corNum>=4){level="critico";label="Crítico · cidade em "+cor.stage+" (aviso oficial)";}
+    else if(semMedicao&&corNum>=3){level="atencao";label="Atenção · cidade em "+cor.stage+" (aviso oficial), sem leitura local";}
+    else if(semMedicao&&corNum===2){level="observacao";label="Observação · cidade em Estágio 2 e fonte de chuva fora do ar";}
+    else if(semMedicao){level="indisponivel";label="Sem dados suficientes · fonte de chuva fora do ar";}
+    else if(maxRain>=15||corNum>=3){level="atencao";label="Atenção · chuva significativa medida";}
+    else if(maxRain>=0.2||corNum===2){level="observacao";label="Observação · chuva leve ou cidade em Estágio 2";}
+    integrado={level,label,confidence:"reduzida (coleta antiga)",divergent:false,
+      contributed:[corNum>=2?"Aviso oficial (COR)":null,maxRain>=5?"Chuva medida":null].filter(Boolean),
+      disagreed:[],missing:semMedicao?["Chuva medida"]:[]};
+  }
+  if(integrado){
+    el("avisoIntegrado").className="aviso-integrado "+integrado.level;
+    el("avisoIntegradoTitulo").textContent=integrado.label;
+    const partes=[];
+    if(integrado.contributed?.length)partes.push("Puxaram o aviso para cima: "+integrado.contributed.join(", ")+".");
+    if(integrado.disagreed?.length)partes.push("Discordaram, mais calmos: "+integrado.disagreed.join(", ")+" — não rebaixam o aviso.");
+    if(integrado.missing?.length)partes.push("Estavam fora: "+integrado.missing.join(", ")+" — confiança menor, sem conclusão de calma.");
+    if(!integrado.divergent&&!integrado.missing?.length)partes.push("Fontes e modelos concordam entre si.");
+    if(integrado.models_divergent)partes.push("GFS e ICON divergem na previsão: confiança reduzida.");
+    partes.push("Confiança do cruzamento: "+String(integrado.confidence||"—").toLowerCase()+".");
+    const cal=state.calibracao;
+    partes.push(cal?("Calibração: "+(cal.amostras??"—")+" amostras e "+(cal.episodios_rotulados??0)+
+      " episódios rotulados até agora, ainda sem estatística de acerto. A classe é qualitativa, sem probabilidade inventada."):
+      (integrado.calibration||""));
+    el("avisoIntegradoTexto").textContent=partes.join(" ");
+  }
+  const oficial=el("avisoOficial");
+  if(cor?.stage){
+    el("avisoOficialTitulo").textContent=cor.stage+" na cidade";
+    const desde=cor.since?" desde "+time.format(new Date(cor.since)):"";
+    const msg=[cor.message,cor.message2].filter(Boolean).join(" ");
+    el("avisoOficialTexto").textContent="A Prefeitura colocou a cidade em "+cor.stage+desde+". "+
+      (msg||"A Prefeitura não publicou mensagem junto a este estágio.")+
+      " Este é o aviso oficial, decidido pelo COR. Não é cálculo nosso.";
+    oficial.classList.toggle("grave",(cor.id||0)>=3);
+  }else{
+    el("avisoOficialTitulo").textContent="Aviso oficial indisponível";
+    el("avisoOficialTexto").textContent="Não conseguimos ler o estágio do COR nesta coleta. Isso não significa que não haja aviso: confira o COR Rio.";
+    oficial.classList.remove("grave");
+  }
+  const risk=live.hydrology?.flood_risk, fr=live.hydrology_forecast?.forecast_risk;
+  const cert=rt?.certainty;
+  if(live.hydrology?.available && risk?.risk_label){
+    el("nossaEstimativaTitulo").textContent="Risco "+risk.risk_label.toLowerCase()+" de cheia na bacia";
+    el("nossaEstimativaTexto").textContent="Base: chuva medida nas estações da bacia, maré e vento. "+
+      (cert?.label?"Confiança "+cert.label.toLowerCase()+" pelo cruzamento dos sinais. ":"")+
+      "É estimativa nossa, não aviso oficial.";
+  }else if(fr?.risk_class){
+    el("nossaEstimativaTitulo").textContent="Risco "+(CLASS_LABEL[fr.risk_class]||fr.risk_class).toLowerCase()+" só pela previsão";
+    el("nossaEstimativaTexto").textContent="Estimativa sem medição: a fonte de chuva medida está fora e só a previsão do modelo GFS alimenta este número. "+
+      "Modelo sozinho nunca vira aviso e não dispara alarme.";
+  }else{
+    el("nossaEstimativaTitulo").textContent="Sem estimativa confiável agora";
+    el("nossaEstimativaTexto").textContent="Sem chuva medida e sem previsão válida, o monitor não conclui calma nem risco. É estimativa nossa, não aviso oficial.";
+  }
+  if(cruz?.signals?.length){
+    const sev={calmo:"calmo",atencao:"atenção",grave:"grave",sem_dado:"sem dado"};
+    const partes=cruz.signals.map(sig=>sig.name+": "+(sev[sig.severity]||sig.severity)+" ("+sig.detail+"; papel: "+sig.role+"; peso: "+sig.weight+")");
+    el("cruzamentoTexto").textContent=(cruz.divergent?
+      "Os sinais divergem e prevalece o mais grave, sem média que esconda o risco. ":
+      "Cruzamento dos sinais: ")+partes.join(" · ")+".";
+  }else{
+    el("cruzamentoTexto").textContent="";
+  }
+  const fora=[];
+  if(!live.alerta_rio?.fresh)fora.push("Alerta Rio (chuva medida principal)");
+  if(!live.measured?.fresh)fora.push("Cemaden (reserva)");
+  if(!cor?.stage)fora.push("COR (aviso oficial)");
+  if(live.forecast_error)fora.push("previsão Open-Meteo");
+  else if(live.wind?.current?.surface?.speed_kmh==null)fora.push("vento Open-Meteo");
+  if(fora.length){
+    el("fontesTitulo").textContent=fora.length===1?"1 fonte fora do ar":fora.length+" fontes fora do ar";
+    el("fontesTexto").textContent="Fora agora: "+fora.join(", ")+". A confiança do aviso cai junto e a calma não pode ser concluída: sem leitura não é sem chuva.";
+  }else{
+    el("fontesTitulo").textContent="Todas as fontes respondendo";
+    el("fontesTexto").textContent="Chuva medida, aviso oficial, maré e previsão chegaram nesta coleta.";
+  }
+}
 function renderDashboard(){
   const live=state.live, cal=state.calibracao;
   if(!live)return;
+  renderAvisoClaro(live);
   const risk=live.hydrology?.flood_risk, fr=live.hydrology_forecast?.forecast_risk;
   const kpi=el("kpiRisk");
   if(live.hydrology?.available && risk?.risk_class){
@@ -1165,7 +1295,7 @@ function renderDashboard(){
   }else if(fr?.risk_class){
     kpi.className="kpi risk-"+fr.risk_class;
     el("kpiRiskValue").textContent=(CLASS_LABEL[fr.risk_class]||fr.risk_class)+" (previsão)";
-    el("kpiRiskNote").textContent="Sem chuva medida: estimativa do modelo GFS, não dispara alarme";
+    el("kpiRiskNote").textContent="Estimativa sem medição: só previsão GFS, não é aviso e não dispara alarme";
   }else{
     kpi.className="kpi";el("kpiRiskValue").textContent="Sem leitura";
     el("kpiRiskNote").textContent="Fonte de chuva indisponível nesta coleta";
@@ -1207,9 +1337,9 @@ function renderDashboard(){
   el("sourceList").innerHTML=
     src("Alerta Rio","Chuva medida, fonte principal",arOk)+
     src("Cemaden","Chuva medida de reserva",cemOk)+
-    src("COR Rio","Estágio operacional da cidade",!!cor?.id)+
+    src("COR Rio","Estágio operacional da cidade",!!cor?.stage)+
     src("Maré de Ilha Fiscal","Tábua da Marinha, previsão",!!tide)+
-    src("Open-Meteo · GFS","Previsão de chuva e vento",windOk)+
+    src("Open-Meteo · GFS","Previsão de chuva e vento",windOk&&!live.forecast_error)+
     src("Coleta automática","Relógio de 5 minutos",true);
   if(cal){
     el("calSamples").textContent=cal.amostras??"—";

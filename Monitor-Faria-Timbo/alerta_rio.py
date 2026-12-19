@@ -3,6 +3,8 @@ from datetime import datetime, timedelta, timezone
 from html.parser import HTMLParser
 import json
 import math
+import time
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 MC_URL = "https://alertario.rio.rj.gov.br/upload/Mapa/mc.json"
@@ -179,12 +181,51 @@ def parse_landslide_html(html_text):
     }
 
 
+BROWSER_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36",
+    "Accept": "application/json, text/plain, */*",
+    "Accept-Language": "pt-BR,pt;q=0.9",
+    "Referer": "https://alertario.rio.rj.gov.br/",
+}
+
+
+def _fetch_text(url, attempts=3, sleep=time.sleep):
+    """Busca com novas tentativas; devolve (texto, diagnóstico curto).
+
+    A partir do runner do GitHub o Alerta Rio responde não-JSON em ~76% das
+    coletas (medido em 19/12/2026). Retry com headers de navegador reduz a
+    falha e o diagnóstico (status/tipo, sem corpo) diz se é bloqueio.
+    """
+    diagnostic = {"attempts": 0, "http_status": None, "content_type": None}
+    last_exc = None
+    for attempt in range(attempts):
+        diagnostic["attempts"] = attempt + 1
+        if attempt:
+            sleep(attempt)  # backoff curto: 1s, 2s
+        try:
+            req = Request(url, headers=BROWSER_HEADERS)
+            with urlopen(req, timeout=12) as resp:
+                diagnostic["http_status"] = getattr(resp, "status", None)
+                headers = getattr(resp, "headers", None)
+                diagnostic["content_type"] = headers.get_content_type() if headers else None
+                return resp.read().decode("utf-8", "replace"), diagnostic
+        except HTTPError as exc:
+            diagnostic["http_status"] = exc.code
+            diagnostic["content_type"] = exc.headers.get_content_type() if exc.headers else None
+            last_exc = exc
+        except OSError as exc:
+            last_exc = exc
+    last_exc.diagnostic = diagnostic
+    raise last_exc
+
+
 def fetch_alerta_rio(now):
     """Coleta chuvas em tempo real e risco geológico do Alerta Rio."""
+    diagnostic = None
     try:
-        req = Request(MC_URL, headers={"User-Agent": "MonitorFariaTimbo/2.0"})
-        with urlopen(req, timeout=12) as resp:
-            rain = parse_mc_json(resp.read().decode("utf-8", "replace"), now)
+        text, diagnostic = _fetch_text(MC_URL)
+        rain = parse_mc_json(text, now)
+        rain["diagnostic"] = diagnostic
     except (OSError, ValueError, KeyError, TypeError) as exc:
         rain = {
             "source": "Sistema Alerta Rio · Geo-Rio / COR",
@@ -194,12 +235,12 @@ def fetch_alerta_rio(now):
             "fresh": False,
             "stations": [],
             "error": f"Leituras do Alerta Rio indisponíveis ({exc})",
+            "diagnostic": diagnostic or getattr(exc, "diagnostic", None),
         }
 
     try:
-        req = Request(SITUACAO_URL, headers={"User-Agent": "MonitorFariaTimbo/2.0"})
-        with urlopen(req, timeout=12) as resp:
-            landslide = parse_landslide_html(resp.read().decode("utf-8", "replace"))
+        text, _ = _fetch_text(SITUACAO_URL, attempts=2)
+        landslide = parse_landslide_html(text)
     except (OSError, ValueError, KeyError, TypeError):
         landslide = {
             "source": "Sistema Alerta Rio · Probabilidade de Escorregamento",

@@ -190,6 +190,9 @@ def evaluate_realtime(
     silent_forecast,
     cor_stage,
     now,
+    cemaden_hourly=None,
+    hydrology_forecast=None,
+    models_compare=None,
     wind_data=None,
     propagation=None,
     neighbors=None,
@@ -207,6 +210,15 @@ def evaluate_realtime(
     max_96h, st_96h = _max_metric(active_stations, "mm_96h")
 
     cem_entries = (cemaden or {}).get("entries") or []
+    cem_readings = [e for e in cem_entries if e.get("mm") is not None] if (cemaden or {}).get("fresh") else []
+    hourly_readings = [e for e in (cemaden_hourly or []) if e.get("mm_1h") is not None]
+    max_hourly_cem = max((e["mm_1h"] for e in hourly_readings), default=None)
+    # Cobertura de chuva recente: Alerta Rio fresco com leitura, ou reserva
+    # Cemaden horária com pelo menos 2 estações lendo. Sem isso não há base
+    # para concluir calma: sem leitura não é sem chuva.
+    ar_readings = [st for st in active_stations if st.get("mm_1h") is not None or st.get("mm_15m") is not None]
+    has_recent_measured = bool(ar_readings) or len(hourly_readings) >= 2
+    has_any_measured = has_recent_measured or len(cem_readings) >= 3
     max_24h_cem = None
     st_24h_cem = None
     if (cemaden or {}).get("fresh"):
@@ -234,10 +246,10 @@ def evaluate_realtime(
                 break
 
     saturated = (max_96h is not None and max_96h >= 100.0) or (max_24h_ar is not None and max_24h_ar >= 50.0)
-    heavy_now = (max_1h is not None and max_1h >= 25.1) or (max_15m is not None and max_15m >= 10.0)
-    trigger_now = heavy_now or (max_1h is not None and max_1h >= 15.0) or (max_4h is not None and max_4h >= 25.0)
-    moderate_now = max_1h is not None and max_1h >= 5.1
-    light_now = (max_1h is not None and max_1h >= 0.2) or (max_15m is not None and max_15m >= 0.2)
+    heavy_now = (max_1h is not None and max_1h >= 25.1) or (max_15m is not None and max_15m >= 10.0) or (max_hourly_cem is not None and max_hourly_cem >= 25.1)
+    trigger_now = heavy_now or (max_1h is not None and max_1h >= 15.0) or (max_4h is not None and max_4h >= 25.0) or (max_hourly_cem is not None and max_hourly_cem >= 15.0)
+    moderate_now = (max_1h is not None and max_1h >= 5.1) or (max_hourly_cem is not None and max_hourly_cem >= 5.1)
+    light_now = (max_1h is not None and max_1h >= 0.2) or (max_15m is not None and max_15m >= 0.2) or (max_hourly_cem is not None and max_hourly_cem >= 0.2)
     cor_id = (cor_stage or {}).get("id") or 1
     model_match = bool((silent_forecast or {}).get("matches"))
     wind_cur = (wind_data or {}).get("current") or {}
@@ -251,11 +263,91 @@ def evaluate_realtime(
     hydro_load = hydro_risk.get("load_ratio") or 0.0
 
     reasons = []
-    if not active_stations and not cem_entries:
+    # Cruzamento de fontes e modelos: cada sinal entra com sua gravidade e a
+    # divergência aparece como divergência. Modelo calmo nunca rebaixa aviso
+    # oficial nem chuva medida forte; modelo sozinho nunca vira aviso.
+    def _signal(name, kind, severity, detail, role, weight):
+        return {"name": name, "kind": kind, "severity": severity, "detail": detail,
+                "role": role, "weight": weight}
+
+    cor_sev = {1: "calmo", 2: "atencao", 3: "grave", 4: "grave", 5: "grave"}.get(cor_id, "sem_dado") if (cor_stage or {}).get("stage") else "sem_dado"
+    if ar_readings:
+        rain_sev = "grave" if trigger_now else "atencao" if moderate_now else "calmo"
+        rain_detail = f"maior leitura {max_1h:.1f} mm em 1 h ({st_1h})" if max_1h is not None else "leituras recentes na bacia"
+    elif len(hourly_readings) >= 2:
+        rain_sev = "grave" if trigger_now else "atencao" if moderate_now else "calmo"
+        rain_detail = f"reserva Cemaden: maior leitura {max_hourly_cem:.1f} mm em 1 h"
+    else:
+        rain_sev, rain_detail = "sem_dado", "fonte principal fora do ar e reserva sem cobertura da bacia"
+    if hydro_avail:
+        hydro_sev = "grave" if hydro_load >= RISK_HIGH_LOAD else "atencao" if hydro_load >= RISK_MODERATE_LOAD else "calmo"
+        hydro_detail = f"carga {hydro_load:.2f} da capacidade do canal"
+    else:
+        hydro_sev, hydro_detail = "sem_dado", "sem chuva medida para alimentar o modelo"
+    # Previsão entra como antecipação rotulada: eleva no máximo a observação
+    # e nunca vira aviso sozinha, sem medição.
+    fr = (hydrology_forecast or {}).get("forecast_risk") or {}
+    if (hydrology_forecast or {}).get("available") and fr.get("risk_class"):
+        forecast_sev = "atencao" if fr["risk_class"] in ("alto", "muito_alto", "moderado") else "calmo"
+        forecast_detail = f"risco previsto {fr['risk_class'].replace('_', ' ')} nas próximas 24 h, sem medição"
+    else:
+        forecast_sev, forecast_detail = "sem_dado", "previsão indisponível nesta coleta"
+    # Divergência GFS x ICON reduz a confiança declarada.
+    models_divergent = False
+    hourly = (models_compare or {}).get("hourly") or {}
+    gfs = [v for v in (hourly.get("precipitation_gfs_seamless") or []) if isinstance(v, (int, float))]
+    icon = [v for v in (hourly.get("precipitation_icon_seamless") or []) if isinstance(v, (int, float))]
+    if gfs and icon:
+        total_gfs, total_icon = sum(gfs[:24]), sum(icon[:24])
+        models_divergent = abs(total_gfs - total_icon) >= max(5.0, 0.5 * max(total_gfs, total_icon))
+    cruzamento_sinais = [
+        _signal("Aviso oficial (COR)", "oficial", cor_sev,
+                (cor_stage or {}).get("stage") or "estágio indisponível",
+                "decisão oficial da Prefeitura para a cidade", "manda no aviso: estágio alto eleva sozinho"),
+        _signal("Chuva medida", "medido", rain_sev, rain_detail,
+                "o que já caiu na bacia, medido nas estações", "manda no aviso: chuva forte medida eleva sozinha"),
+        _signal("Modelo de cheia", "modelo", hydro_sev, hydro_detail,
+                "estimativa de quanto a água força o canal", "ajusta a confiança: nunca rebaixa oficial nem medição, sozinho não vira aviso"),
+        _signal("Previsão (modelo)", "previsao", forecast_sev, forecast_detail,
+                "antecipação do que pode cair nas próximas horas", "só antecipa observação: sozinha nunca vira aviso"),
+        _signal("Maré e vento", "contexto", "atencao" if (near_high_tide or surge_risk == "alto") else "calmo",
+                tide_reason or "sem restrição relevante na foz",
+                "se a saída para a baía está livre ou tampada", "agrava ou alivia o cenário, não cria aviso sozinho"),
+    ]
+    sev_rank = {"sem_dado": -1, "calmo": 0, "atencao": 1, "grave": 2}
+    known = [sig for sig in cruzamento_sinais if sig["severity"] != "sem_dado"]
+    divergent = bool(known) and (max(sev_rank[sig["severity"]] for sig in known)
+                                  - min(sev_rank[sig["severity"]] for sig in known) >= 2
+                                  or (any(sig["severity"] == "grave" for sig in known)
+                                      and any(sig["severity"] == "calmo" for sig in known)))
+    agreeing = [sig["name"] for sig in known if sev_rank[sig["severity"]] == max(sev_rank[s2["severity"]] for s2 in known)] if known else []
+    cruzamento = {
+        "signals": cruzamento_sinais,
+        "divergent": divergent,
+        "agreeing": agreeing,
+        "rule": ("Os sinais divergem: prevalece o mais grave, sem média que esconda o risco."
+                 if divergent else
+                 "Os sinais conhecidos apontam na mesma direção." if known else
+                 "Sem sinais suficientes para cruzar."),
+        "models_divergent": models_divergent,
+    }
+
+    if cor_id >= 4:
+        level = "critico"
+        label = f"Crítico · cidade em {(cor_stage or {}).get('stage')} (aviso oficial)"
+    elif not has_recent_measured and cor_id >= 3:
+        level = "atencao"
+        label = f"Atenção · cidade em {(cor_stage or {}).get('stage')} (aviso oficial), sem leitura local"
+    elif not has_recent_measured and cor_id == 2:
+        level = "observacao"
+        label = "Observação · cidade em Estágio 2 e fonte de chuva fora do ar"
+    elif not has_recent_measured and forecast_sev == "atencao":
+        level = "observacao"
+        label = "Observação · previsão indica chuva, sem medição para confirmar"
+    elif not has_recent_measured:
         level = "indisponivel"
-        label = "Telemetria observada indisponível"
-        reasons.append("Nenhuma estação pluviométrica com leitura recente válida.")
-    elif (heavy_now and (near_high_tide or cor_id >= 3 or surge_risk == "alto" or neigh.get("estuarine_confirm") or hydro_load >= RISK_VERY_HIGH_LOAD)) or cor_id >= 4:
+        label = "Sem dados suficientes · fonte de chuva fora do ar"
+    elif heavy_now and (near_high_tide or cor_id >= 3 or surge_risk == "alto" or neigh.get("estuarine_confirm") or hydro_load >= RISK_VERY_HIGH_LOAD):
         level = "critico"
         label = "Crítico · chuva forte observada"
     elif trigger_now or hydro_load >= RISK_HIGH_LOAD or (moderate_now and (near_high_tide or saturated or surge_risk == "alto" or regional_confirm)) or cor_id >= 3:
@@ -267,9 +359,17 @@ def evaluate_realtime(
     else:
         level = "normal"
         label = "Normal · sem chuva significativa medida"
+    if not has_recent_measured:
+        reasons.append("Sem leitura recente de chuva na bacia: sem leitura não é sem chuva, e a calma não pode ser concluída.")
+    if models_divergent:
+        reasons.append("Modelos GFS e ICON divergem na chuva prevista: confiança reduzida.")
+    if divergent:
+        reasons.append("Sinais divergentes entre fontes e modelos: " + "; ".join(
+            f"{sig['name']} {sig['severity'].replace('_', ' ')} ({sig['detail']})" for sig in known)
+            + ". Prevalece o sinal mais grave.")
 
     certainty = _compute_certainty(
-        bool(active_stations or cem_entries),
+        has_recent_measured,
         light_now,
         moderate_now,
         trigger_now,
@@ -304,7 +404,7 @@ def evaluate_realtime(
         reasons.append(wind_cur["level_850hpa"]["note"])
     if (propagation or {}).get("active"):
         reasons.append(propagation["summary"])
-    if hydro_avail and hydro_risk and hydro_load >= RISK_MODERATE_LOAD:
+    if hydro_avail and hydro_risk and hydro_load >= RISK_MODERATE_LOAD and hydrology.get("hydrograph") and hydrology.get("tide_hydraulics"):
         hg = hydrology["hydrograph"]
         th = hydrology["tide_hydraulics"]
         text = (
@@ -327,6 +427,23 @@ def evaluate_realtime(
         "label": label,
         "reasons": reasons,
         "raining_now": bool(light_now),
+        "has_recent_measured": has_recent_measured,
+        "cruzamento": cruzamento,
+        "aviso_integrado": {
+            "level": level,
+            "label": label,
+            "confidence": certainty["label"],
+            "divergent": cruzamento["divergent"],
+            "contributed": [sig["name"] for sig in cruzamento["signals"]
+                            if sig["severity"] in ("atencao", "grave")],
+            "disagreed": [sig["name"] for sig in cruzamento["signals"]
+                          if cruzamento["divergent"] and sig["severity"] == "calmo"],
+            "missing": [sig["name"] for sig in cruzamento["signals"]
+                        if sig["severity"] == "sem_dado"],
+            "rule": cruzamento["rule"],
+            "models_divergent": models_divergent,
+            "calibration": "Ainda sem estatística de acerto: classe qualitativa até haver episódios rotulados suficientes.",
+        },
         "saturated": saturated,
         "near_high_tide": near_high_tide,
         "certainty": certainty,

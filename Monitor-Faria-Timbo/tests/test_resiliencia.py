@@ -1,0 +1,216 @@
+"""Resiliência da coleta, sem falsa calma e cruzamento de sinais."""
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+import unittest
+from unittest import mock
+
+import alerta_rio
+import monitor
+from cor_status import parse_cor_stage
+from previos import evaluate_realtime
+
+NOW = datetime(2026, 12, 19, 21, 15, tzinfo=timezone.utc)
+PAINEL = Path(__file__).resolve().parent.parent / "painel.html"
+
+
+def ar_forte():
+    return {"fresh": True, "stations": [
+        {"id": "13", "name": "Piedade", "mm_5m": 1.0, "mm_15m": 4.0, "mm_1h": 21.2,
+         "mm_4h": 22.6, "mm_24h": 22.6, "mm_96h": 75.8},
+        {"id": "23", "name": "Grande Méier", "mm_5m": 0.2, "mm_15m": 0.2, "mm_1h": 19.0,
+         "mm_4h": 23.4, "mm_24h": 23.4, "mm_96h": 84.8},
+    ]}
+
+
+def ar_fora():
+    return {"fresh": False, "stations": [], "published": None,
+            "error": "Leituras do Alerta Rio indisponíveis"}
+
+
+def cem_sem_leitura():
+    return {"fresh": True, "published": NOW.isoformat(),
+            "entries": [{"code": "a", "name": "Abolição", "mm": None},
+                        {"code": "b", "name": "Penha", "mm": None}]}
+
+
+class CorStageIdTest(unittest.TestCase):
+    def test_id_do_feed_e_indice_nao_numero_do_estagio(self):
+        # Conferido ao vivo em 19/12/2026: Estágio 2 chega com id 1.
+        stage = parse_cor_stage('{"cor":"#f2c94c","estagio":"Estágio 2","id":1,'
+                                '"inicio":"2026-12-19T20:05:14Z","mensagem":"","mensagem2":""}')
+        self.assertEqual(stage["id"], 2)
+        self.assertEqual(stage["feed_id"], 1)
+
+    def test_estagio_1_com_id_zero(self):
+        stage = parse_cor_stage('{"estagio":"Estágio 1","id":0}')
+        self.assertEqual(stage["id"], 1)
+
+
+class SemFalsaCalmaTest(unittest.TestCase):
+    def test_fonte_fora_e_reserva_sem_leitura_nunca_normal(self):
+        rt = evaluate_realtime(ar_fora(), cem_sem_leitura(), None, [], {"matches": []},
+                               {"id": 1, "stage": "Estágio 1"}, NOW)
+        self.assertEqual(rt["level"], "indisponivel")
+        self.assertIn("Sem dados suficientes", rt["label"])
+        self.assertTrue(any("sem leitura não é sem chuva" in r for r in rt["reasons"]))
+
+    def test_fonte_fora_com_estagio_2_vira_observacao(self):
+        rt = evaluate_realtime(ar_fora(), cem_sem_leitura(), None, [], {"matches": []},
+                               {"id": 2, "stage": "Estágio 2"}, NOW)
+        self.assertEqual(rt["level"], "observacao")
+        self.assertNotIn("Normal", rt["label"])
+
+    def test_fonte_fora_com_estagio_3_vira_atencao_oficial(self):
+        rt = evaluate_realtime(ar_fora(), cem_sem_leitura(), None, [], {"matches": []},
+                               {"id": 3, "stage": "Estágio 3"}, NOW)
+        self.assertEqual(rt["level"], "atencao")
+        self.assertIn("aviso oficial", rt["label"])
+
+
+class CruzamentoTest(unittest.TestCase):
+    def test_divergencia_cor2_chuva_forte_modelo_calmo(self):
+        # Pedido de Juan: fontes e modelos se interferem para o aviso.
+        # COR Estágio 2 + chuva medida forte + modelo calmo => atenção com
+        # divergência declarada, nunca normal.
+        hydro_calmo = {"available": True, "flood_risk": {"load_ratio": 0.1, "risk_label": "Baixo"}}
+        rt = evaluate_realtime(ar_forte(), cem_sem_leitura(), None, [], {"matches": []},
+                               {"id": 2, "stage": "Estágio 2"}, NOW, hydrology=hydro_calmo)
+        self.assertEqual(rt["level"], "atencao")
+        self.assertNotIn("Normal", rt["label"])
+        cruz = rt["cruzamento"]
+        self.assertTrue(cruz["divergent"])
+        sev = {s["name"]: s["severity"] for s in cruz["signals"]}
+        self.assertEqual(sev["Chuva medida"], "grave")
+        self.assertEqual(sev["Modelo de cheia"], "calmo")
+        self.assertTrue(any("Sinais divergentes" in r for r in rt["reasons"]))
+
+    def test_aviso_integrado_declara_papel_peso_e_contribuicao(self):
+        hydro_calmo = {"available": True, "flood_risk": {"load_ratio": 0.1, "risk_label": "Baixo"}}
+        rt = evaluate_realtime(ar_forte(), cem_sem_leitura(), None, [], {"matches": []},
+                               {"id": 2, "stage": "Estágio 2"}, NOW, hydrology=hydro_calmo)
+        integrado = rt["aviso_integrado"]
+        self.assertEqual(integrado["level"], "atencao")
+        self.assertIn("Chuva medida", integrado["contributed"])
+        self.assertIn("Modelo de cheia", integrado["disagreed"])
+        for sig in rt["cruzamento"]["signals"]:
+            self.assertTrue(sig["role"], sig)
+            self.assertTrue(sig["weight"], sig)
+
+    def test_previsao_alta_sem_medicao_so_antecipa_observacao(self):
+        forecast = {"available": True, "forecast_risk": {"risk_class": "alto"}}
+        rt = evaluate_realtime(ar_fora(), cem_sem_leitura(), None, [], {"matches": []},
+                               {"id": 1, "stage": "Estágio 1"}, NOW, hydrology_forecast=forecast)
+        self.assertEqual(rt["level"], "observacao")
+        self.assertIn("sem medição para confirmar", rt["label"])
+        sev = {s["name"]: s["severity"] for s in rt["cruzamento"]["signals"]}
+        self.assertEqual(sev["Previsão (modelo)"], "atencao")
+
+    def test_divergencia_gfs_icon_reduz_confianca_declarada(self):
+        compare = {"hourly": {"precipitation_gfs_seamless": [1.0] * 24,
+                              "precipitation_icon_seamless": [0.0] * 24}}
+        rt = evaluate_realtime(ar_forte(), cem_sem_leitura(), None, [], {"matches": []},
+                               {"id": 2, "stage": "Estágio 2"}, NOW, models_compare=compare)
+        self.assertTrue(rt["aviso_integrado"]["models_divergent"])
+        self.assertTrue(any("GFS e ICON divergem" in r for r in rt["reasons"]))
+        self.assertIn("sem estatística de acerto", rt["aviso_integrado"]["calibration"])
+
+    def test_modelo_sozinho_sem_medicao_nao_vira_aviso(self):
+        hydro_grave = {"available": True, "flood_risk": {"load_ratio": 2.0, "risk_label": "Muito alto"}}
+        rt = evaluate_realtime(ar_fora(), cem_sem_leitura(), None, [], {"matches": []},
+                               {"id": 1, "stage": "Estágio 1"}, NOW, hydrology=hydro_grave)
+        self.assertIn(rt["level"], ("indisponivel", "observacao"))
+        self.assertNotIn(rt["level"], ("atencao", "critico"))
+
+
+class ColetaResilienteTest(unittest.TestCase):
+    def test_previsao_fora_publica_sem_previsao(self):
+        class Fut:
+            def result(self):
+                raise OSError("open-meteo fora")
+        samples, error = monitor._forecast_samples(Fut())
+        self.assertEqual(len(samples), len(monitor.POINTS))
+        self.assertTrue(all(s == {} for s in samples))
+        self.assertIn("Previsão indisponível", error)
+
+    def test_fonte_quebrada_vira_ausencia_rotulada(self):
+        class Fut:
+            def result(self):
+                raise RuntimeError("boom")
+        self.assertEqual(monitor._safe_result(Fut(), [], "x"), [])
+
+    def test_get_json_tenta_de_novo(self):
+        calls = []
+
+        class Resp:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def read(self):
+                return b'[{"ok": true}]'
+
+        def fake_urlopen(req, timeout=None):
+            calls.append(1)
+            if len(calls) < 3:
+                raise OSError("instável")
+            return Resp()
+
+        with mock.patch.object(monitor, "urlopen", fake_urlopen), \
+                mock.patch.object(monitor.json, "load", lambda r: [{"ok": True}]):
+            data = monitor.get_json("https://api.open-meteo.com/v1/forecast", {}, sleep=lambda s: None)
+        self.assertEqual(data, [{"ok": True}])
+        self.assertEqual(len(calls), 3)
+
+
+class AlertaRioRetryTest(unittest.TestCase):
+    def test_retry_com_diagnostico(self):
+        calls = []
+
+        class Resp:
+            status = 200
+            headers = mock.Mock(get_content_type=lambda: "application/json")
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def read(self):
+                return json.dumps({"data": {"data": "18:13 - 19/12/2026"},
+                                   "13": {"name": "Piedade", "ch01h": "21,2",
+                                          "horaLeitura": "19/12/2026 - 18:10"}}).encode()
+
+        def fake_urlopen(req, timeout=None):
+            calls.append(req.headers.get("User-agent", ""))
+            if len(calls) < 3:
+                raise OSError("bloqueio")
+            return Resp()
+
+        with mock.patch.object(alerta_rio, "urlopen", fake_urlopen):
+            text, diag = alerta_rio._fetch_text(alerta_rio.MC_URL, sleep=lambda s: None)
+        self.assertIn("Piedade", text)
+        self.assertEqual(diag["attempts"], 3)
+        self.assertEqual(diag["http_status"], 200)
+        self.assertTrue(all("Mozilla" in ua for ua in calls))
+
+
+class PainelAvisoClaroTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.html = PAINEL.read_text(encoding="utf-8")
+
+    def test_tres_blocos_no_topo(self):
+        for ident in ("avisoIntegrado", "avisoOficial", "nossaEstimativa", "fontesStatus", "cruzamentoTexto"):
+            self.assertIn(f'id="{ident}"', self.html, ident)
+        for texto in ("Aviso integrado da bacia", "Aviso oficial da Prefeitura", "Nossa estimativa",
+                      "Fontes de dados", "sem leitura não é sem chuva",
+                      "Estimativa sem medição", "sinais divergem"):
+            self.assertIn(texto, self.html, texto)
+
+
+if __name__ == "__main__":
+    unittest.main()
