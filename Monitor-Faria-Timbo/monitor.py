@@ -278,6 +278,85 @@ def database():
     return sqlite3.connect(DATABASE, timeout=10)
 
 
+def ultimos_bons(anterior, atual, captured):
+    """Último dado bom de cada fonte, carregado de coleta em coleta.
+
+    Pedido de Juan (19/12/2026): quando uma fonte para, o dashboard mantém
+    o último valor com selo de idade, nunca tela vazia. O registro viaja
+    dentro do próprio payload porque a base publicada guarda só a coleta
+    mais recente. Dado velho é só exibição rotulada: nunca entra no aviso
+    como se fosse leitura atual.
+    """
+    if not isinstance(anterior, dict):
+        anterior = {}
+    if not isinstance(atual, dict):
+        atual = {}
+    bons = dict(anterior.get("ultimos_bons") or {}) if isinstance(anterior.get("ultimos_bons"), dict) else {}
+    em = captured.isoformat() if hasattr(captured, "isoformat") else str(captured)
+    ar = atual.get("alerta_rio") if isinstance(atual.get("alerta_rio"), dict) else {}
+    stations = [st for st in ar.get("stations") or [] if isinstance(st, dict) and st.get("mm_1h") is not None]
+    if ar.get("fresh") and stations:
+        top = max(stations, key=lambda st: st["mm_1h"])
+        bons["chuva_medida"] = {"mm_1h": top["mm_1h"], "estacao": top.get("name"),
+                                "em": ar.get("published") or em, "stations": stations}
+    cem = atual.get("measured") if isinstance(atual.get("measured"), dict) else {}
+    entries = [e for e in cem.get("entries") or [] if isinstance(e, dict) and e.get("mm") is not None]
+    if cem.get("fresh") and entries:
+        top = max(entries, key=lambda e: e["mm"])
+        bons["cemaden"] = {"mm_24h": top["mm"], "estacao": top.get("name"),
+                           "em": cem.get("published") or em}
+    cor = atual.get("cor_stage") if isinstance(atual.get("cor_stage"), dict) else {}
+    if cor.get("stage"):
+        bons["cor"] = {"stage": cor["stage"], "id": cor.get("id"),
+                       "since": cor.get("since"), "em": em}
+    _ts = atual.get("tide_state") if isinstance(atual.get("tide_state"), dict) else {}
+    tide = _ts.get("current") if isinstance(_ts.get("current"), dict) else {}
+    if tide.get("height_m") is not None:
+        bons["mare"] = {"height_m": tide["height_m"], "phase": tide.get("phase"),
+                        "next": tide.get("next"), "em": tide.get("time") or em}
+    _wind = atual.get("wind") if isinstance(atual.get("wind"), dict) else {}
+    _wcur = _wind.get("current") if isinstance(_wind.get("current"), dict) else {}
+    surf = _wcur.get("surface") if isinstance(_wcur.get("surface"), dict) else {}
+    if surf.get("speed_kmh") is not None:
+        bons["vento"] = {"speed_kmh": surf["speed_kmh"], "gusts_kmh": surf.get("gusts_kmh"),
+                         "from_cardinal": surf.get("from_cardinal"),
+                         "em": _wcur.get("time") or em}
+    hydro = atual.get("hydrology") if isinstance(atual.get("hydrology"), dict) else {}
+    risk = hydro.get("flood_risk") if isinstance(hydro.get("flood_risk"), dict) else {}
+    if hydro.get("available") and risk.get("risk_class"):
+        bons["risco_cheia"] = {"risk_class": risk["risk_class"],
+                               "load_ratio": risk.get("load_ratio"),
+                               "base": "chuva medida", "em": em}
+    else:
+        _hf = atual.get("hydrology_forecast") if isinstance(atual.get("hydrology_forecast"), dict) else {}
+        fr = _hf.get("forecast_risk") if isinstance(_hf.get("forecast_risk"), dict) else {}
+        if fr.get("risk_class"):
+            bons["risco_cheia"] = {"risk_class": fr["risk_class"],
+                                   "load_ratio": fr.get("load_ratio"),
+                                   "base": "chuva prevista", "em": em}
+    _mc = atual.get("models_compare") if isinstance(atual.get("models_compare"), dict) else {}
+    mc = _mc.get("hourly") if isinstance(_mc.get("hourly"), dict) else {}
+    times = mc.get("time") or []
+    if times:
+        hora = em[:13] + ":00"
+        i = times.index(hora) if hora in times else len(times) - 1
+        gfs = (mc.get("precipitation_gfs_seamless") or [None] * len(times))[i]
+        icon = (mc.get("precipitation_icon_seamless") or [None] * len(times))[i]
+        if gfs is not None or icon is not None:
+            bons["chuva_prevista"] = {"gfs_mm_1h": gfs, "icon_mm_1h": icon, "em": em}
+    return bons
+
+
+def _payload_anterior():
+    try:
+        with closing(database()) as connection:
+            row = connection.execute(
+                "SELECT payload FROM coletas ORDER BY captured DESC LIMIT 1").fetchone()
+        return json.loads(row[0]) if row else None
+    except (sqlite3.Error, ValueError, TypeError):
+        return None
+
+
 def collect(*, compare_rain_sources=False):
     from alerta_rio import fetch_alerta_rio
     from bacias_vizinhas import evaluate_neighbor_basins, fetch_inea_optional
@@ -366,6 +445,7 @@ def collect(*, compare_rain_sources=False):
         "tides": tides, "tide_state": tide_now,
         "tide_source": tide_source, "silent": silent, "realtime": realtime,
     }
+    payload["ultimos_bons"] = ultimos_bons(_payload_anterior(), payload, captured)
     cutoff = (captured - timedelta(days=RETENTION_DAYS)).isoformat()
     station_rows = [
         ("alerta_rio", st["id"], st["reading_time"], payload["captured"],
@@ -433,6 +513,12 @@ def _enrich_live_payload(live):
         from hidrologia import evaluate_hydrology
         live["hydrology"] = evaluate_hydrology(ar, tide_now, wind_data=wind, cor_stage=cor_stage, neighbors=live.get("neighbors"))
         hydro_upgraded = True
+    if "ultimos_bons" not in live:
+        try:
+            cap = datetime.fromisoformat(str(live.get("captured")).replace("Z", "+00:00"))
+        except (ValueError, TypeError):
+            cap = datetime.now(UTC)
+        live["ultimos_bons"] = ultimos_bons(None, live, cap)
     rt = live.get("realtime")
     if isinstance(rt, dict) and ("certainty" not in rt or "cruzamento" not in rt or hydro_upgraded):
         try:

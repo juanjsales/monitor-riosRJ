@@ -232,3 +232,57 @@ class PainelDashboardTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class UltimoDadoBomTest(unittest.TestCase):
+    """Pedido de Juan: fonte que para mantém último valor com idade."""
+
+    def _atual_bom(self):
+        return {
+            "alerta_rio": {**ar_forte(), "published": NOW.isoformat()},
+            "measured": {"fresh": True, "published": NOW.isoformat(),
+                         "entries": [{"code": "a", "name": "Higienópolis", "mm": 12.0}]},
+            "cor_stage": {"id": 2, "stage": "Estágio 2", "since": NOW.isoformat()},
+            "tide_state": {"current": {"height_m": 0.9, "phase": "enchente",
+                                       "next": None, "time": NOW.isoformat()}},
+            "wind": {"current": {"time": NOW.isoformat(), "surface": {
+                "speed_kmh": 14.0, "gusts_kmh": 22.0, "from_cardinal": "S"}}},
+            "hydrology": {"available": True, "flood_risk": {
+                "risk_class": "alto", "load_ratio": 1.1}},
+            "models_compare": {"hourly": {
+                "time": ["2026-12-19T21:00"],
+                "precipitation_gfs_seamless": [3.0],
+                "precipitation_icon_seamless": [1.0]}},
+        }
+
+    def test_fonte_que_para_mantem_ultimo_valor_com_idade(self):
+        bons = monitor.ultimos_bons(None, self._atual_bom(), NOW)
+        depois = datetime(2026, 12, 19, 21, 40, tzinfo=timezone.utc)
+        vazio = {"alerta_rio": ar_fora(), "measured": cem_sem_leitura(),
+                 "cor_stage": {"id": None, "stage": None},
+                 "tide_state": None, "wind": None,
+                 "hydrology": {"available": False}, "models_compare": {"error": "x"}}
+        mantidos = monitor.ultimos_bons({"ultimos_bons": bons}, vazio, depois)
+        self.assertEqual(mantidos["chuva_medida"]["mm_1h"], 21.2)
+        self.assertEqual(mantidos["chuva_medida"]["em"], NOW.isoformat())
+        self.assertEqual(mantidos["cor"]["stage"], "Estágio 2")
+        self.assertEqual(mantidos["risco_cheia"]["risk_class"], "alto")
+        self.assertEqual(mantidos["vento"]["speed_kmh"], 14.0)
+        self.assertEqual(mantidos["chuva_prevista"]["gfs_mm_1h"], 3.0)
+
+    def test_dado_velho_nao_gera_normal_confiante(self):
+        # Último dado bom é só exibição: sem leitura atual, nada de normal.
+        rt = evaluate_realtime(ar_fora(), cem_sem_leitura(), None, [], {"matches": []},
+                               {"id": 1, "stage": "Estágio 1"}, NOW)
+        self.assertNotEqual(rt["level"], "normal")
+        html = PAINEL.read_text(encoding="utf-8")
+        self.assertIn("não é recente", html)
+        self.assertIn("ultimos_bons", html)
+        self.assertIn("dash-card.velho", html)
+
+    def test_modelo_e_risco_de_cheia_nao_de_chuva(self):
+        html = PAINEL.read_text(encoding="utf-8")
+        self.assertIn("🌊 Risco de cheia · modelo", html)
+        self.assertIn("carga do canal", html)
+        self.assertIn("entrada: medido × previsão", html)
+        self.assertNotIn("⚠ Risco do modelo", html)

@@ -35,7 +35,7 @@ class PainelContratoTest(unittest.TestCase):
         self.assertIn("risk_label", self.html)
 
     def test_textos_do_card_hidro(self):
-        for texto in ("Classe de risco do modelo", "assumida", "por precaução"):
+        for texto in ("Risco de cheia (modelo)", "assumida", "por precaução"):
             self.assertIn(texto, self.html, texto)
 
     def test_botao_atualizar(self):
