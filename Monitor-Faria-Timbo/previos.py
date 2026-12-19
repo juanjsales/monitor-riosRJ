@@ -542,3 +542,68 @@ def evaluate_realtime(
             "os sinais convergentes combinam chuva local, deslocamento/vento, maré de Ilha Fiscal, COR e contexto regional das bacias vizinhas."
         ),
     }
+
+
+NIVEL_RANK = {"indisponivel": 0, "normal": 1, "observacao": 2, "atencao": 3, "critico": 4}
+JANELA_MANTIDO_MIN = 60
+
+
+def _idade_min(em, now):
+    try:
+        return max(0.0, (now - datetime.fromisoformat(str(em).replace("Z", "+00:00"))).total_seconds() / 60)
+    except (ValueError, TypeError):
+        return None
+
+
+def aplicar_histerese(realtime, anterior, now):
+    """Fonte que cai não derruba o aviso de uma vez (pedido de Juan).
+
+    Sem leitura fresca, segura o último nível medido por até 60 min como
+    não recente, com confiança caindo com a idade; depois desce em degraus.
+    Leitura fresca sempre decide, inclusive para baixar.
+    """
+    if not isinstance(realtime, dict) or realtime.get("has_recent_measured"):
+        return realtime
+    if not isinstance(anterior, dict):
+        return realtime
+    prev = anterior.get("realtime") or {}
+    prev_level = prev.get("level")
+    if prev_level not in ("atencao", "critico"):
+        return realtime
+    ub = anterior.get("ultimos_bons") or {}
+    chuva = ub.get("chuva_medida") or {}
+    idade = _idade_min(chuva.get("em") or anterior.get("captured"), now)
+    if idade is None or idade > JANELA_MANTIDO_MIN * 2:
+        return realtime
+    if idade <= JANELA_MANTIDO_MIN:
+        mantido = prev_level
+    else:  # degrau: um nível por janela, sem despencar
+        mantido = "atencao" if prev_level == "critico" else "observacao"
+    if NIVEL_RANK.get(mantido, 0) <= NIVEL_RANK.get(realtime.get("level"), 0):
+        return realtime
+    idade_txt = f"{int(round(idade))} min"
+    realtime = dict(realtime)
+    realtime["level"] = mantido
+    realtime["label"] = (f"{'Crítico' if mantido == 'critico' else 'Atenção' if mantido == 'atencao' else 'Observação'}"
+                         f" · mantido da última leitura há {idade_txt}, fonte fora do ar")
+    realtime["mantido"] = True
+    realtime["mantido_idade_min"] = round(idade)
+    confianca = "moderada" if idade <= 20 else "baixa"
+    realtime["conclusao"] = (
+        ("risco de alagamento nos pontos baixos da bacia nas próximas 1–2 h, "
+         if mantido in ("atencao", "critico") else
+         "risco em queda, ainda em observação na bacia, ")
+        + f"mantido da última leitura há {idade_txt}, fonte fora "
+          f"(confiança {confianca} e caindo).")
+    realtime["por_que"] = [f"⏳ mantido da última leitura há {idade_txt} · fonte fora"] + list(realtime.get("por_que") or [])
+    realtime["por_que"] = realtime["por_que"][:5]
+    cert = dict(realtime.get("certainty") or {})
+    cert.update({"level": confianca, "label": confianca.capitalize(), "notify_early": False,
+                 "explanation": f"Nível mantido sem leitura fresca há {idade_txt}; confiança cai com a idade."})
+    realtime["certainty"] = cert
+    integrado = dict(realtime.get("aviso_integrado") or {})
+    integrado.update({"level": mantido, "label": realtime["label"], "confidence": confianca.capitalize(),
+                      "mantido": True, "mantido_idade_min": round(idade)})
+    realtime["aviso_integrado"] = integrado
+    realtime["reasons"] = [f"Nível mantido da última leitura há {idade_txt}: fonte fora não derruba o aviso de uma vez."] + list(realtime.get("reasons") or [])
+    return realtime

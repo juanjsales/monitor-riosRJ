@@ -22,7 +22,7 @@ def payload(captured, classe="baixo", load=0.1, p1h=0.0, available=True,
                            "load_ratio_band": [load * 0.8, load * 1.2]}
             if available else None,
         },
-        "alerta_rio": {"stations": stations or [], "error": None},
+        "alerta_rio": {"fresh": bool(stations), "stations": stations or [], "error": None},
         "tide_state": {"current": {"height_m": tide}},
         "cor_stage": {"id": cor_id},
         "realtime": {"level": "normal"},
