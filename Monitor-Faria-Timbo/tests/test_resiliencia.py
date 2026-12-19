@@ -198,18 +198,36 @@ class AlertaRioRetryTest(unittest.TestCase):
         self.assertTrue(all("Mozilla" in ua for ua in calls))
 
 
-class PainelAvisoClaroTest(unittest.TestCase):
+class PainelDashboardTest(unittest.TestCase):
+    """Feedback de Juan (19/12/2026): dashboard visual, cor e número primeiro."""
+
     @classmethod
     def setUpClass(cls):
         cls.html = PAINEL.read_text(encoding="utf-8")
 
-    def test_tres_blocos_no_topo(self):
-        for ident in ("avisoIntegrado", "avisoOficial", "nossaEstimativa", "fontesStatus", "cruzamentoTexto"):
+    def test_dashboard_no_topo(self):
+        for ident in ("dashboardTopo", "avisoIntegrado", "statusWord", "statusChips",
+                      "kpiRain", "kpiCor", "kpiTide", "kpiWind", "kpiRiskValue",
+                      "cmpBars", "semaforo", "fontesStatus"):
             self.assertIn(f'id="{ident}"', self.html, ident)
-        for texto in ("Aviso integrado da bacia", "Aviso oficial da Prefeitura", "Nossa estimativa",
-                      "Fontes de dados", "sem leitura não é sem chuva",
-                      "Estimativa sem medição", "sinais divergem"):
+        for texto in ("NORMAL", "OBSERVAÇÃO", "ATENÇÃO", "CRÍTICO", "SEM DADOS",
+                      "Chuva medida", "medido × previsão", "Fontes"):
             self.assertIn(texto, self.html, texto)
+
+    def test_status_tem_cor_por_nivel(self):
+        for nivel in ("normal", "observacao", "atencao", "critico", "indisponivel"):
+            self.assertIn(f".status-banner.{nivel}", self.html, nivel)
+
+    def test_explicacao_longa_recolhivel_no_fim(self):
+        self.assertIn('<details class="como-funciona wide" id="comoFunciona">', self.html)
+        self.assertIn("<summary>Como funciona</summary>", self.html)
+        self.assertLess(self.html.index('id="dashboardTopo"'),
+                        self.html.index('id="comoFunciona"'))
+
+    def test_sem_textao_no_topo(self):
+        topo = self.html[self.html.index('id="dashboardTopo"'):self.html.index('class="layout"')]
+        self.assertNotIn("<p>", topo)
+        self.assertLess(len(topo), 3000)
 
 
 if __name__ == "__main__":
