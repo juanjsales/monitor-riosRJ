@@ -81,4 +81,6 @@ python calibracao.py rotular <id> alagou --inicio 2026-12-20T21:40-03:00 --fonte
 python calibracao.py resumo
 ```
 
+Desfechos confirmados em campo também podem ficar versionados em `KNOWN_LABELS` no `calibracao.py`, para o rótulo sobreviver à reconstrução dos episódios e à troca da base publicada; um rótulo manual já gravado na base tem precedência. O primeiro é o episódio de 19 de dezembro de 2026 (classe máxima alto, razão de carga 1,072): relato da página O Grito de Higienópolis registrou o rio no limite máximo às 18h20 BRT e comentário posterior registrou que não transbordou, então o desfecho é `nao_alagou`, um quase-evento, não uma noite calma.
+
 As enchentes de 9 de fevereiro e 7 de novembro de 2026 entram semeadas como episódios históricos reconstruídos de boletins, rotulados como alagamento e fora da matriz, porque os limiares do modelo foram conferidos nelas. O resumo traz a matriz de acerto da classe alto ou acima (acerto, falso alarme, perdido) e a antecedência dos episódios rotulados, e vai publicado no `estado.json` como `calibracao`. A classe continua qualitativa e não calibrada até haver episódios rotulados suficientes para estimar probabilidade com base empírica.

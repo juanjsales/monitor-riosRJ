@@ -157,6 +157,28 @@ HISTORICAL_EPISODES = (
 )
 
 
+KNOWN_LABELS = {
+    # Desfechos confirmados em campo, versionados no código para o rótulo
+    # sobreviver à reconstrução dos episódios e à troca da base publicada.
+    # Um rótulo manual já gravado na base tem precedência sobre estes.
+    "20261219T205023": {
+        "resultado": "nao_alagou",
+        "resultado_inicio": None,
+        "resultado_fonte": (
+            "Reel do Facebook da página O Grito de Higienópolis, "
+            "19/12/2026 às 18h21 BRT "
+            "(https://facebook.com/reel/1183919944605703/); comentário "
+            "às 19h52 BRT registrou que não transbordou"),
+        "resultado_nota": (
+            "Higienópolis, trecho baixo do Faria–Timbó: rio no limite "
+            "máximo às 18h20 BRT, aviso a moradores de áreas de "
+            "alagamento; sem transbordamento registrado. Quase-evento: "
+            "não foi calma, foi limite sem transbordar."),
+        "rotulado_em": "2026-12-21T23:47:00-03:00",
+    },
+}
+
+
 def seed_historical(connection):
     ensure_tables(connection)
     connection.executemany(
@@ -194,7 +216,7 @@ def rebuild_episodes(connection):
         inicio, fim = samples[0]["captured"], samples[-1]["captured"]
         classes = [s["classe"] for s in samples if s["classe"] in CLASSES]
         episode_id = _episode_id(inicio)
-        label = labels.get(episode_id, {})
+        label = labels.get(episode_id) or KNOWN_LABELS.get(episode_id, {})
         def peak(key):
             values = [s[key] for s in samples if s[key] is not None]
             return max(values) if values else None
