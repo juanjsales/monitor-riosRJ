@@ -100,6 +100,24 @@ class CalibracaoTest(unittest.TestCase):
         self.assertEqual(resumo["antecedencia_min_episodios_rotulados"], [45])
         self.assertFalse(resumo["calibrado"])
 
+    def test_rotulo_conhecido_19_12_aplicado_na_reconstrucao(self):
+        # Episódio real de 19/12/2026: classe alto, rio no limite máximo em
+        # Higienópolis segundo relato de campo, sem transbordamento.
+        calibracao.record_sample(
+            self.db, payload("2026-12-19T20:50:23.945786+00:00",
+                             classe="alto", load=1.072, p1h=16.758))
+        calibracao.rebuild_episodes(self.db)
+        row = self.db.execute(
+            "SELECT resultado, resultado_fonte, resultado_nota "
+            "FROM episodios_calibracao WHERE id = '20261219T205023'").fetchone()
+        self.assertEqual(row[0], "nao_alagou")
+        self.assertIn("Higienópolis", row[1])
+        self.assertIn("limite máximo", row[2])
+        resumo = calibracao.summary(self.db)
+        self.assertEqual(resumo["episodios_rotulados"], 1)
+        self.assertEqual(resumo["episodios_aguardando_rotulo"], 0)
+        self.assertEqual(resumo["matriz_classe_alto_ou_acima"]["falso_alarme"], 1)
+
     def test_backfill_das_coletas(self):
         self.db.execute(
             "CREATE TABLE coletas (captured TEXT PRIMARY KEY, payload TEXT NOT NULL)")
